@@ -15,6 +15,7 @@
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { totalWithGstPaise, validateBuyer } from '../_shared/invoice-core.mjs';
+import { isFirmToken, FIRM_CLOSED } from '../_shared/firm.mjs';
 
 // SEC-03 (migration 085): a token that still owes a 2FA code gets nothing. getUser() verifies the
 // token; its payload is read only to refuse more (unreadable → pending).
@@ -70,6 +71,7 @@ Deno.serve(async (req) => {
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
     const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
     if (!bearer || bearer === anonKey) return json({ error: 'Please sign in again' }, 401);
+    if (isFirmToken(bearer)) return json({ error: FIRM_CLOSED }, 403);
     if (mfaPending(bearer)) return json({ error: '2FA required — finish the 2FA step and sign in again' }, 403);
     const { data: authData, error: authErr } = await createClient(Deno.env.get('SUPABASE_URL') ?? '', anonKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

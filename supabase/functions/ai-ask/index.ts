@@ -19,6 +19,7 @@
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { ask, CORPUS, resolveAiFlags, classify, mapLedgerEventRows } from '../_shared/ask-core.mjs';
+import { isFirmToken, FIRM_CLOSED } from '../_shared/firm.mjs';
 
 // SEC-03 (migration 085): a token that still owes a 2FA code gets nothing. getUser() verifies the
 // token; its payload is read only to refuse more (unreadable → pending).
@@ -126,6 +127,8 @@ Deno.serve(async (req: Request) => {
   let userBranchId: string | undefined;
   const authHeader = req.headers.get('Authorization') ?? '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  // 211: closed to an outside firm's login — refused outright, not answered as an anonymous visitor.
+  if (isFirmToken(bearer)) return json({ error: FIRM_CLOSED }, 403);
   const supaUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
   const svcKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';

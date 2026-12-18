@@ -6,7 +6,7 @@
  * whole of that file — every chart-of-accounts template, about 240 KB of source — into the entry chunk
  * of the landing page and every blog article. lib/storage re-exports both, so nothing else changes.
  */
-export type AuthSession = { email: string; name: string; role: string; societyId: string; branchId?: string };
+export type AuthSession = { email: string; name: string; role: string; societyId: string; branchId?: string; /** 211: set for an outside firm's login — the firm's name. */ firm?: { name: string } };
 
 /** Same key lib/storage has always used (KEYS.auth). */
 export const AUTH_SESSION_KEY = 'sahayata_auth';

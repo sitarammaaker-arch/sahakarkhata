@@ -16,6 +16,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
 import { freezeViews, mapCatalog, assembleRun, makeMoney, makeTds192, makePfWage, PF_WAGE_NAME, PF_WAGE_SIG, makeEsiEmployee, ESI_EMPLOYEE_NAME, ESI_EMPLOYEE_SIG, makeEsiEmployer, ESI_EMPLOYER_NAME, ESI_EMPLOYER_SIG, ER_PF_RATE_VAR, isErCode, resolveParam, assertVerifiedLaw, TDS_192_SIG, TDS_192_NAME, TDS_YTD_HEAD, isTdsCode, monthsLeftInFy, fyBounds } from '../_shared/pay-core.mjs';
+import { isFirmToken, FIRM_CLOSED } from '../_shared/firm.mjs';
 
 // SEC-03 (migration 085): a token that still owes a 2FA code gets nothing. getUser() verifies the
 // token; its payload is read only to refuse more (unreadable → pending).
@@ -43,6 +44,7 @@ Deno.serve(async (req: Request) => {
   // 1. verify the caller's JWT
   const jwt = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim();
   if (!jwt) return json(401, { error: 'missing bearer token' }, CORS);
+  if (isFirmToken(jwt)) return json(403, { error: FIRM_CLOSED, code: 'FIRM-CLOSED' }, CORS);
   if (mfaPending(jwt)) return json(403, { error: '2FA required — finish the 2FA step and sign in again' }, CORS);
   const { data: { user } } = await createClient(supaUrl, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } } }).auth.getUser();
   if (!user?.email) return json(401, { error: 'invalid session' }, CORS);

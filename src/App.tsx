@@ -81,6 +81,7 @@ const GlossaryTerm = lazyWithRetry(() => import("./pages/GlossaryTerm"));
 const CalculatorHub = lazyWithRetry(() => import("./pages/CalculatorHub"));
 const DownloadsHub = lazyWithRetry(() => import("./pages/DownloadsHub"));
 const CalculatorPage = lazyWithRetry(() => import("./pages/CalculatorPage"));
+const FirmHome = lazyWithRetry(() => import("./pages/FirmHome"));
 const Login = lazyWithRetry(() => import("./pages/Login"));
 const Dashboard = lazyWithRetry(() => import("./pages/Dashboard"));
 const CashBook = lazyWithRetry(() => import("./pages/CashBook"));
@@ -250,8 +251,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
 // Public Route wrapper (redirects to dashboard if authenticated)
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isFirmLogin } = useAuth();
   const { search } = useLocation();
+
+  if (!isAuthenticated && isFirmLogin) return <Navigate to="/firm" replace />;   // 211
 
   if (isAuthenticated) {
     // ?next= (validated: an in-app path of this site only — lib/auth/entryContext) is where the user was
@@ -300,6 +303,8 @@ const AppRoutes = () => {
     <Routes location={en ? { ...location, pathname: innerPath } : location}>
       {/* Public Routes */}
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+      {/* 211: an outside firm's 2FA and society chooser. Signs nobody in; shows nothing of any society's books. */}
+      <Route path="/firm" element={<FirmHome />} />
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />

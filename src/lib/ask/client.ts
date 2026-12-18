@@ -13,6 +13,7 @@
  * load-bearing). The worst outage this design permits looks like today's /ask.
  */
 
+import { isFirmTab } from '@/lib/firm/session';
 import { supabase } from '@/lib/supabase';
 import { search } from '@/lib/siteSearch';
 import type { AskAnswer } from './core';
@@ -81,6 +82,7 @@ export async function askSeam(
 ): Promise<AskOutcome> {
   const query = q.trim();
   if (!query) return { answer: null, local: [], source: 'local' };
+  if (isFirmTab()) return localOnly(query);   // 211: the assistant is closed to firm logins (the server refuses too)
 
   try {
     const invoke = supabase.functions.invoke('ai-ask', {

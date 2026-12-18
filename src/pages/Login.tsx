@@ -88,6 +88,9 @@ const Login: React.FC = () => {
       if (result.status === 'ok') {
         trackEvent('login', { method: 'email' });
         navigate(afterLogin);
+      } else if (result.status === 'firm') {
+        trackEvent('login', { method: 'firm' });
+        navigate('/firm');
       } else if (result.status === 'mfa') {
         trackEvent('mfa_challenge_view');
         setMfaStep(true);

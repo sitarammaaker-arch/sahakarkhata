@@ -19,7 +19,7 @@ ok('escape button follows homeHref (staff → dashboard, public → home)', /thi
 const app = readFileSync(resolve(root, 'src/App.tsx'), 'utf8');
 // The protected-route body moved to src/AppDataShell.tsx (the lazy app chunk) as ProtectedShell.
 const shell = readFileSync(resolve(root, 'src/AppDataShell.tsx'), 'utf8');
-ok('staff route boundary resets on path change', /<ErrorBoundary resetKey=\{pathname\}>\{children\}<\/ErrorBoundary>/.test(shell));
+ok('staff route boundary resets on path change', /<ErrorBoundary resetKey=\{pathname\}>\{[^<]*<FirmClosedNotice \/> : children\}<\/ErrorBoundary>/.test(shell));
 ok('top-level (public) boundary resets on path change and escapes to /', /<ErrorBoundary resetKey=\{pathname\} homeHref="\/">/.test(app));
 const pr = shell.slice(shell.indexOf('export const ProtectedShell'), shell.indexOf('export const AppLayout'));
 ok('ProtectedRoute calls useLocation before any early return (hook order)', pr.indexOf('useLocation()') > 0 && pr.indexOf('useLocation()') < pr.indexOf('return '));

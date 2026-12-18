@@ -18,6 +18,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
 import { canTransition, payrollDocIds } from '../_shared/pay-core.mjs';
 import { rpc } from '../_shared/pay-ledger.ts';
+import { isFirmToken, FIRM_CLOSED } from '../_shared/firm.mjs';
 
 const mfaPending = (t: string): boolean => {
   try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).mfa_pending === true; } catch { return true; }
@@ -42,6 +43,7 @@ Deno.serve(async (req: Request) => {
   const dbUrl = Deno.env.get('PAY_DB_URL') ?? Deno.env.get('SUPABASE_DB_URL') ?? '';
   const jwt = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim();
   if (!jwt) return json(401, { error: 'missing bearer token' }, CORS);
+  if (isFirmToken(jwt)) return json(403, { error: FIRM_CLOSED, code: 'FIRM-CLOSED' }, CORS);
   if (mfaPending(jwt)) return json(403, { error: '2FA required — finish the 2FA step and sign in again' }, CORS);
   const { data: { user } } = await createClient(supaUrl, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } } }).auth.getUser();
   if (!user?.email) return json(401, { error: 'invalid session' }, CORS);

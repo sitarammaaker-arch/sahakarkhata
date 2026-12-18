@@ -37,6 +37,7 @@ import { isFundAccount, buildFundStatement } from '@/lib/funds';
 import { resolveFarmerPaymentCredit } from '@/lib/procurement/farmerPaymentMode';
 import { toMinor, toRupees, addMinor, subMinor, sumMinor, type Minor } from '@/lib/money';
 import { salaryAccrualLines, salaryAccrualChanged } from '@/lib/payroll/accrualLines';
+import { cacheOff } from '@/lib/firm/session';
 import { CORE_PARTS, setLoadFailures, refuseIfWriteBlocked } from '@/lib/connectivity/writeBlock';
 import { isBillWiseVoucher } from '@/lib/advances';
 import { findVoucherOwner, figureAfterCancel, type VoucherOwnerCheck, type VoucherCancelFollower } from '@/lib/voucherOwnership';
@@ -809,14 +810,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => { vouchersRef.current = vouchers; }, [vouchers]);
 
   // ── ECR-17 multi-branch (Phase 1) ──────────────────────────────────────────
-  const [branches, setBranchesState] = useState<Branch[]>(() => { try { return JSON.parse(localStorage.getItem('sahayata_branches') || '[]'); } catch { return []; } });
+  const [branches, setBranchesState] = useState<Branch[]>(() => { if (cacheOff()) return []; try { return JSON.parse(localStorage.getItem('sahayata_branches') || '[]'); } catch { return []; } });
   const [activeBranchId, setActiveBranchState] = useState<string>(() => localStorage.getItem('sahayata_active_branch') || ALL_BRANCHES);
   const activeBranchIdRef = useRef(activeBranchId);
   useEffect(() => { activeBranchIdRef.current = activeBranchId; }, [activeBranchId]);
   const headOfficeBranchId = branches.find(b => b.isHeadOffice)?.id;
   const headOfficeIdRef = useRef<string | undefined>(headOfficeBranchId);
   useEffect(() => { headOfficeIdRef.current = headOfficeBranchId; }, [headOfficeBranchId]);
-  const cacheBranches = (b: Branch[]) => { try { localStorage.setItem('sahayata_branches', JSON.stringify(b)); } catch { /* quota */ } };
+  const cacheBranches = (b: Branch[]) => { if (cacheOff()) return; try { localStorage.setItem('sahayata_branches', JSON.stringify(b)); } catch { /* quota */ } };
   // ── ECR-17 Phase 4b: RBAC branch-restriction ───────────────────────────────
   // A user with a home branch (user.branchId) is restricted to it: the active
   // branch is forced to that branch and cannot be switched away. Unset → society-wide.
@@ -918,11 +919,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [setActiveBranch]);
 
   // ── ECR-17 Phase 3: godowns ────────────────────────────────────────────────
-  const [godowns, setGodownsState] = useState<Godown[]>(() => { try { return JSON.parse(localStorage.getItem('sahayata_godowns') || '[]'); } catch { return []; } });
+  const [godowns, setGodownsState] = useState<Godown[]>(() => { if (cacheOff()) return []; try { return JSON.parse(localStorage.getItem('sahayata_godowns') || '[]'); } catch { return []; } });
   const [activeGodownId, setActiveGodownState] = useState<string>(() => localStorage.getItem('sahayata_active_godown') || '');
   const activeGodownIdRef = useRef(activeGodownId);
   useEffect(() => { activeGodownIdRef.current = activeGodownId; }, [activeGodownId]);
-  const cacheGodowns = (g: Godown[]) => { try { localStorage.setItem('sahayata_godowns', JSON.stringify(g)); } catch { /* quota */ } };
+  const cacheGodowns = (g: Godown[]) => { if (cacheOff()) return; try { localStorage.setItem('sahayata_godowns', JSON.stringify(g)); } catch { /* quota */ } };
   const setActiveGodown = useCallback((id: string) => { setActiveGodownState(id); try { localStorage.setItem('sahayata_active_godown', id); } catch { /* quota */ } }, []);
   useEffect(() => {
     if (!user?.societyId) return;   // J6: logged out → nothing to load

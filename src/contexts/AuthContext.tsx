@@ -3,7 +3,9 @@ import { getAuthSession, setAuthSession } from '@/lib/authSession'; // not '@/li
 import { getSupabase, whenSupabaseLoaded, hasStoredAuthSession } from '@/lib/supabaseLazy';   // SEO-13: supabase-js is not on the public entry path
 import { can as rbacCan, type Permission } from '@/lib/rbac';
 import { generateSecret, otpauthUri } from '@/lib/totp';
-import { isMfaPending } from '@/lib/auth/mfaPending';
+import { isMfaPending, firmClaims } from '@/lib/auth/mfaPending';
+import { markFirmPage, onAuthSessionStorage, setTabSociety } from '@/lib/firm/session';
+import { readFirmStatus } from '@/lib/firm/api';
 import { setAccountChanged, emailFromAuthStorage, isAccountMismatch } from '@/lib/connectivity/writeBlock';
 import {
   classifyAuthError, idleRemainingMs, LAST_ACTIVITY_KEY, LOGOUT_REASON_KEY,
@@ -37,6 +39,8 @@ interface User {
   /** ECR-17 Phase 4b: home branch. Set → the user is branch-restricted (sees/enters
    *  only this branch). Unset → society-wide (admin / consolidated). */
   branchId?: string;
+  /** 211: an outside firm's login working in this society. Set only from the server's answer. */
+  firm?: { name: string };
 }
 
 /** Result of an MFA enrol/disable attempt so the UI can show the right message. */
@@ -52,12 +56,14 @@ export type MfaResult = { ok: true } | { ok: false; reason: 'bad-code' | 'save-f
  *  The LoginFailureReason values say WHY sign-in itself failed (lib/auth/loginFailure): `network` /
  *  `service` / `rate_limited` are not a wrong password and must not be shown as one; `inactive` = the
  *  password was correct but this login has no active society user. */
-export type LoginResult = { status: 'ok' | 'mfa' | 'failed'; reason?: 'password_reset_required' | 'mfa_status_unavailable' | LoginFailureReason };
+export type LoginResult = { status: 'ok' | 'mfa' | 'firm' | 'failed'; reason?: 'password_reset_required' | 'mfa_status_unavailable' | LoginFailureReason };
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isSuperAdmin: boolean;
+  /** 211: signed in as an outside firm. Without an open society `user` is null and /firm is the only screen. */
+  isFirmLogin: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
   /** ECR-12 — complete a login that returned status 'mfa' by verifying the TOTP code. */
   verifyMfaCode: (code: string) => Promise<boolean>;
@@ -135,6 +141,7 @@ function restoreSession(): User | null {
 
   // Restore from stored session
   if (session.email && session.name && session.role && session.societyId) {
+    if (session.firm) setTabSociety(session.societyId);   // 211: before the first request of this page
     return {
       id: session.email,
       name: session.name,
@@ -142,6 +149,7 @@ function restoreSession(): User | null {
       role: session.role as UserRole,
       societyId: session.societyId,
       branchId: session.branchId || undefined,   // ECR-17 Phase 4b
+      firm: session.firm,
     };
   }
 
@@ -228,6 +236,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const onStorage = (e: StorageEvent) => {
       const email = emailFromAuthStorage(e.key, e.newValue);
       if (isAccountMismatch(userEmailRef.current, email)) setAccountChanged(true);
+      onAuthSessionStorage(e.key, e.newValue);   // 211: a firm user opened another society in another tab
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -242,8 +251,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // login cannot be restored or inspected.
   const pendingMfaRef = useRef<{ user: User } | null>(null);
 
+  const [isFirmLogin, setIsFirmLogin] = useState<boolean>(() => !!getAuthSession()?.firm);
+
   const doLogout = useCallback(() => {
     setUser(null);
+    setIsFirmLogin(false);
+    setTabSociety(null);
     setIsSuperAdmin(false);
     setAuthSession(null);
   }, []);
@@ -290,6 +303,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (cancelled) return;
       if (restore) supabase.auth.getSession().then(async ({ data: { session } }) => {
         const email = session?.user?.email;
+        // 211: an outside firm's login. It has no society_users row; the server says which society is open in this session.
+        if (session && firmClaims(session.access_token).isFirm) {
+          markFirmPage();
+          const status = isMfaPending(session.access_token) ? null : await readFirmStatus();
+          if (status === 'unreachable') return;   // a failed request proves nothing — keep what is on screen (the server still checks)
+          const open = status?.open ?? null;
+          const stored = getAuthSession();
+          if (!open || open.societyId !== firmClaims(session.access_token).societyId) {
+            doLogout();                // no society is open: nothing of the app may show …
+            setIsFirmLogin(true);      // … but the sign-in stays, and /firm takes over (2FA code or chooser)
+            return;
+          }
+          const next = { email, name: status!.name, role: open.role, societyId: open.societyId, firm: { name: status!.firmName } };
+          setAuthSession(next as NonNullable<typeof stored>);
+          // This page loaded with another society (or role) in mind — start it again with the right one.
+          if (!stored?.firm || stored.societyId !== open.societyId || stored.role !== open.role) { window.location.reload(); return; }
+          setIsFirmLogin(true);
+          setUser({ id: email!, name: next.name, email: email!, role: open.role as UserRole, societyId: open.societyId, mfaEnabled: true, firm: next.firm });
+          return;
+        }
         // SEC-03: a stored session that still owes a 2FA code (e.g. the page was reloaded mid-challenge)
         // sees no data server-side — sign it out rather than show a signed-in shell over empty screens.
         if (session && isMfaPending(session.access_token)) {
@@ -485,6 +518,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email, password });
       if (authError) failure = classifyAuthError(authError, online);
       if (!authError && authData.user) {
+        // 211: an outside firm — /firm asks for the 2FA code and the society. Nothing of the app opens before that.
+        if (firmClaims(authData.session?.access_token).isFirm) {
+          markFirmPage();
+          setIsFirmLogin(true);
+          return { status: 'firm' };
+        }
         const { data: userData, error: rowError } = await supabase
           .from('society_users')
           .select('id, name, email, role, society_id, is_active, mfa_enabled, branch_id')
@@ -668,6 +707,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // rbac.mapLegacyRole → PERMISSION_MATRIX. Additive — hasPermission is left untouched.
   const can = (permission: Permission): boolean => {
     if (!user) return false;
+    // 211: a firm never locks, approves or deletes, whatever its role may do for the society's own staff.
+    if (user.firm && (permission === 'lockPeriod' || permission === 'approve' || permission === 'delete')) return false;
     return rbacCan(user.role, permission);
   };
 
@@ -714,7 +755,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [user, isSuperAdmin]);
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, isSuperAdmin, login, verifyMfaCode, cancelMfa, logout, hasPermission, can, sendPasswordReset, enrollMfa, confirmMfa, disableMfa, adminResetMfa, generateRecoveryCodes, verifyRecoveryCode }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, isSuperAdmin, isFirmLogin, login, verifyMfaCode, cancelMfa, logout, hasPermission, can, sendPasswordReset, enrollMfa, confirmMfa, disableMfa, adminResetMfa, generateRecoveryCodes, verifyRecoveryCode }}>
       {children}
     </AuthContext.Provider>
   );

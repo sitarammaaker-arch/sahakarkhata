@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { cacheOff } from '@/lib/firm/session';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
@@ -47,9 +48,10 @@ interface AppUser {
 }
 
 function getCachedUsers(): AppUser[] {
+  if (cacheOff()) return [];
   try { return JSON.parse(localStorage.getItem(USERS_KEY) || '[]'); } catch { return []; }
 }
-function cacheUsers(u: AppUser[]) { localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+function cacheUsers(u: AppUser[]) { if (cacheOff()) return; localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
 
 const roleColor: Record<string, string> = {
   admin: 'bg-red-100 text-red-800',

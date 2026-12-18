@@ -20,6 +20,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
 import { canTransition, buildRunPayment, makePostVoucherPayload, payrollDocIds, PAYROLL_ROLES } from '../_shared/pay-core.mjs';
 import { rpc, loadHeads } from '../_shared/pay-ledger.ts';
+import { isFirmToken, FIRM_CLOSED } from '../_shared/firm.mjs';
 
 // The server runs in UTC: between 00:00 and 05:30 in India its date is still yesterday.
 const istToday = (): string => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
@@ -48,6 +49,7 @@ Deno.serve(async (req: Request) => {
   const dbUrl = Deno.env.get('PAY_DB_URL') ?? Deno.env.get('SUPABASE_DB_URL') ?? '';
   const jwt = (req.headers.get('Authorization') ?? '').replace('Bearer ', '').trim();
   if (!jwt) return json(401, { error: 'missing bearer token' }, CORS);
+  if (isFirmToken(jwt)) return json(403, { error: FIRM_CLOSED, code: 'FIRM-CLOSED' }, CORS);
   if (mfaPending(jwt)) return json(403, { error: '2FA required — finish the 2FA step and sign in again' }, CORS);
   const { data: { user } } = await createClient(supaUrl, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } } }).auth.getUser();
   if (!user?.email) return json(401, { error: 'invalid session' }, CORS);
