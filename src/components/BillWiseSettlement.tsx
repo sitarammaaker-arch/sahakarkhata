@@ -30,6 +30,8 @@ import type { Voucher } from '@/types';
 import { useConsumerData } from '@/contexts/ConsumerDataContext';
 import { getOpenBills, getOpenPurchaseBills, getBillSettledMap, getSaleReturnedMap, getPurchaseReturnedMap } from '@/lib/billUtils';
 import { getBankAccountIds } from '@/lib/storage';
+import { getOpenAdvances } from '@/lib/advances';
+import { confirmAction } from '@/lib/confirmAction';
 
 const today = () => new Date().toISOString().split('T')[0];
 const fmt = (n: number) => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
@@ -42,10 +44,12 @@ interface Props {
   compact?: boolean;
   /** Money before any bill exists: only the advance amount, no bill list. */
   advanceOnly?: boolean;
+  /** Opens "अग्रिम बिल में लगाएँ" for this party, offered when it already holds an advance. */
+  onUseAdvance?: (partyId: string) => void;
   onDone?: (v: Voucher) => void;
 }
 
-const BillWiseSettlement: React.FC<Props> = ({ mode, compact, advanceOnly, onDone }) => {
+const BillWiseSettlement: React.FC<Props> = ({ mode, compact, advanceOnly, onUseAdvance, onDone }) => {
   const { customers, suppliers, sales, purchases, accounts, addBillReceipt, addBillPayment, society } = useData();
   const { language } = useLanguage();
   const hi = language === 'hi';
@@ -125,9 +129,15 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, advanceOnly, onDon
     }
   };
 
+  // The party already paid in advance: recording the same money again would put it in the bank twice.
+  const advanceLeft = useMemo(
+    () => (partyId && !advanceOnly ? getOpenAdvances(vouchers, isPay ? 'purchase' : 'sale', partyId).reduce((s, a) => s + a.left, 0) : 0),
+    [partyId, advanceOnly, vouchers, isPay],
+  );
+
   const reset = () => { setAlloc({}); setBulk(''); setExtra(''); setNarration(''); };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (society.fyLocked) return;
     const allocations = openItems
       .map(b => ({ id: b.id, amount: parseFloat(alloc[b.id]) || 0 }))
@@ -140,6 +150,13 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, advanceOnly, onDon
       toast({ title: hi ? 'बैंक चुनें' : 'Select bank', description: hi ? 'कौन-सा बैंक खाता?' : 'Which bank account?', variant: 'destructive' });
       return;
     }
+    if (advanceLeft > 0 && allocations.length > 0 && !(await confirmAction({
+      title: hi ? 'क्या यह नया पैसा है?' : 'Is this new money?',
+      description: hi
+        ? `इस पार्टी का ₹${fmt(advanceLeft)} अग्रिम पहले से दर्ज है। अगर यह वही पैसा है तो रुकें और "अग्रिम बिल में लगाएँ" चुनें, वरना बैंक/नकद में दो बार चढ़ेगा।`
+        : `This party already has an advance of ₹${fmt(advanceLeft)}. If this is the same money, stop and use "Apply / return an advance" — otherwise it is entered in the bank / cash twice.`,
+      confirmLabel: hi ? 'हाँ, नया पैसा है' : 'Yes, it is new money', cancelLabel: hi ? 'रुकें' : 'Stop', destructive: false,
+    }))) return;
     const advance = extraMethod === 'advance' ? extraNum : 0;
     const onAccount = extraMethod === 'on-account' ? extraNum : 0;
     const v = isPay
@@ -232,6 +249,12 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, advanceOnly, onDon
             <CardDescription>{hi ? 'हर बिल के सामने इस बार की राशि भरें (आंशिक भी चलेगा)' : 'Enter the amount against each bill (partial allowed)'}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {advanceLeft > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <span className="flex-1 min-w-[14rem]">⚠️ {hi ? <>इस पार्टी का <strong>₹{fmt(advanceLeft)}</strong> अग्रिम पहले से दर्ज है। नीचे केवल नया पैसा दर्ज करें।</> : <>This party already has an advance of <strong>₹{fmt(advanceLeft)}</strong>. Record only new money below.</>}</span>
+                {onUseAdvance && <Button type="button" size="sm" variant="outline" onClick={() => onUseAdvance(partyId)}>{hi ? 'अग्रिम बिल में लगाएँ' : 'Apply the advance'}</Button>}
+              </div>
+            )}
             {advanceOnly ? null : openItems.length === 0 ? (
               <p className="text-sm text-muted-foreground py-3">{L.noBills}</p>
             ) : (

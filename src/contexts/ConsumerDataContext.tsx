@@ -126,7 +126,7 @@ interface ConsumerDataContextValue {
   /** The vouchers with applied / returned advances folded in. EVERY bill balance and advance figure reads this, not `vouchers`. */
   billVouchers: Voucher[];
   /** Set a party's advances against its bills, oldest advance first. Nothing changes on screen until the server has agreed. */
-  applyAdvance: (data: { side: BillSide; partyId: string; bills: { billId: string; amount: number }[] }) => Promise<boolean>;
+  applyAdvance: (data: { side: BillSide; partyId: string; bills: { billId: string; amount: number }[]; failTitle?: string }) => Promise<boolean>;
   removeAdvanceAdjustment: (id: string, reason: string) => Promise<boolean>;
   /** Advance money returned: to a customer (payment), or by a supplier (receipt). Posts a real voucher. */
   refundAdvance: (data: { side: BillSide; partyId: string; amount: number; date: string; mode: 'cash' | 'bank'; bankAccountId?: string; narration?: string }) => Voucher | null;
@@ -980,9 +980,9 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
     return false;
   }, [user?.name]);
 
-  const applyAdvance = useCallback(async (data: { side: BillSide; partyId: string; bills: { billId: string; amount: number }[] }): Promise<boolean> => {
+  const applyAdvance = useCallback(async (data: { side: BillSide; partyId: string; bills: { billId: string; amount: number }[]; failTitle?: string }): Promise<boolean> => {
     if (guardFYLocked()) return false;
-    const failed = tr('अग्रिम बिल में नहीं लगा', 'Advance not applied');
+    const failed = data.failTitle ?? tr('अग्रिम बिल में नहीं लगा', 'Advance not applied');
     const draws = drawFromAdvances(getOpenAdvances(billVouchers, data.side, data.partyId), data.bills.filter(b => b.amount > 0).map(b => ({ key: b.billId, amount: b.amount })));
     if (!draws || draws.length === 0) {
       toastRef.current({ title: failed, description: draws ? tr('किसी बिल के सामने रकम भरें।', 'Enter an amount against a bill.') : tr('रकम बचे हुए अग्रिम से ज़्यादा है।', 'The amount is more than the advance left.'), variant: 'destructive' });

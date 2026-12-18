@@ -112,6 +112,7 @@ const Vouchers: React.FC = () => {
   // Bill-wise settlement (Tally "Against Reference") opened inline within the voucher screen.
   const [billWiseMode, setBillWiseMode] = useState<'receive' | 'pay' | 'advance-in' | 'advance-out' | 'adjust' | null>(null);
   const { advanceAdjustments } = useConsumerData();
+  const [adjustFor, setAdjustFor] = useState<{ side: 'sale' | 'purchase'; partyId: string } | undefined>();
 
   // Retired pages land here (2026-10-09). Compound Voucher: /compound-voucher and F4 now land
   // here as /vouchers?mode=expert&type=journal — the Expert form does everything it did (N Dr + N Cr lines) and more.
@@ -871,7 +872,7 @@ const Vouchers: React.FC = () => {
           ['advance-out', '📤', 'अग्रिम दिया (आपूर्तिकर्ता)', 'Advance paid'],
           ['adjust', '🔗', 'अग्रिम बिल में लगाएँ / लौटाएँ', 'Apply / return an advance'],
         ] as const).map(([mode, icon, labelHi, labelEn]) => (
-          <button key={mode} onClick={() => setBillWiseMode(mode)}
+          <button key={mode} onClick={() => { setAdjustFor(undefined); setBillWiseMode(mode); }}
             className="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-transparent bg-primary/5 hover:border-primary/30 hover:bg-primary/10 transition-all text-center">
             <span className="text-3xl">{icon}</span>
             <span className="text-sm font-medium text-foreground leading-tight">{language === 'hi' ? labelHi : labelEn}</span>
@@ -885,7 +886,7 @@ const Vouchers: React.FC = () => {
       <Button variant="outline" size="sm" className="gap-2" onClick={() => setBillWiseMode(null)}>
         <ArrowLeft className="h-4 w-4" /> {language === 'hi' ? 'वापस' : 'Back'}
       </Button>
-      {billWiseMode === 'adjust' ? <AdvanceAdjust /> : <BillWiseSettlement key={billWiseMode} mode={billWiseMode === 'receive' || billWiseMode === 'advance-in' ? 'receive' : 'pay'} advanceOnly={billWiseMode === 'advance-in' || billWiseMode === 'advance-out'} compact onDone={() => { setBillWiseMode(null); setActiveTab('list'); }} />}
+      {billWiseMode === 'adjust' ? <AdvanceAdjust initial={adjustFor} /> : <BillWiseSettlement key={billWiseMode} mode={billWiseMode === 'receive' || billWiseMode === 'advance-in' ? 'receive' : 'pay'} advanceOnly={billWiseMode === 'advance-in' || billWiseMode === 'advance-out'} onUseAdvance={partyId => { setAdjustFor({ side: billWiseMode === 'pay' ? 'purchase' : 'sale', partyId }); setBillWiseMode('adjust'); }} compact onDone={() => { setBillWiseMode(null); setActiveTab('list'); }} />}
     </div>
   );
 

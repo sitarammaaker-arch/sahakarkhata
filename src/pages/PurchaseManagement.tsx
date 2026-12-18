@@ -9,6 +9,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useConsumerData } from '@/contexts/ConsumerDataContext';
+import AdvanceOnBill from '@/components/AdvanceOnBill';
+import { getOpenAdvances, offerAdvance } from '@/lib/advances';
 import { getBillPaymentState, getPurchaseReturnedMap } from '@/lib/billUtils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,7 +79,7 @@ const PurchaseManagement: React.FC = () => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const { purchases, stockItems, suppliers, accounts, addPurchase, updatePurchase, deletePurchase, addStockItem, society, matchesActiveBranch } = useData();
-  const { purchaseReturns, billVouchers } = useConsumerData();
+  const { purchaseReturns, billVouchers, applyAdvance } = useConsumerData();
   const { toast } = useToast();
 
   // ── New Purchase form state ───────────────────────────────────────────────
@@ -158,6 +160,14 @@ const PurchaseManagement: React.FC = () => {
   const wantedRoundOff = !roundOffOn ? 0 : roundOffManual.trim() !== '' ? Number(roundOffManual) || 0 : autoRoundOff(preRound.totalBeforeRoundOff);
   const { netAmount, cgstAmount, sgstAmount, igstAmount, taxAmount, tdsAmount, tcsAmount, grandTotal, roundOff, cashDiscount: cashDiscountApplied } =
     computeInvoiceTotals({ items, discount, cgstPct, sgstPct, igstPct, tdsPct, tcsPct, cashDiscount, roundOff: wantedRoundOff, rcm: rcmApplicable });
+  // An advance this party holds, offered on a NEW bill (an existing one is settled from Vouchers → अग्रिम बिल में लगाएँ).
+  const [advanceText, setAdvanceText] = useState<string | null>(null);
+  useEffect(() => setAdvanceText(null), [supplierId]);
+  const advanceOffer = useMemo(
+    () => (supplierId && !editingId ? offerAdvance(getOpenAdvances(billVouchers, 'purchase', supplierId), grandTotal, advanceText) : null),
+    [billVouchers, supplierId, editingId, grandTotal, advanceText],
+  );
+  const payFromAdvance = paymentMode === 'credit' && !!advanceOffer && advanceOffer.left > 0;
 
   // Phase-2 D3: 194Q ADVICE from the sourced TDS engine — this FY's purchases from the supplier
   // (this bill included) against the threshold. Never changes the bill; the TDS % stays the user's.
@@ -219,6 +229,7 @@ const PurchaseManagement: React.FC = () => {
     setPaymentMode('cash');
     setBankAccountId('');
     setNarration('');
+    setAdvanceText(null);
     setEditingId(null);
   };
 
@@ -260,6 +271,10 @@ const PurchaseManagement: React.FC = () => {
         title: language === 'hi' ? 'कृपया आपूर्तिकर्ता चुनें' : 'Please select a supplier',
         variant: 'destructive',
       });
+      return;
+    }
+    if (payFromAdvance && advanceOffer?.error) {
+      toast({ title: language === 'hi' ? 'अग्रिम की रकम ठीक करें' : 'Correct the advance amount', description: advanceOffer.error === 'bill' ? (language === 'hi' ? 'रकम बिल से ज़्यादा है।' : 'It is more than the bill.') : (language === 'hi' ? 'रकम उपलब्ध अग्रिम से ज़्यादा है।' : 'It is more than the advance available.'), variant: 'destructive' });
       return;
     }
     const validItems = items.filter(i => i.itemId && i.qty > 0 && i.rate >= 0);
@@ -352,7 +367,17 @@ const PurchaseManagement: React.FC = () => {
           setActiveTab('purchase-list');
         }
       } else {
-        const newPurchase = addPurchase(payload);
+        // The bill first; the advance only once the bill is in the cloud. If that is refused the bill stays, unpaid.
+        const fromAdvance = payFromAdvance && advanceOffer ? advanceOffer.amount : 0;
+        const newPurchase = addPurchase(payload, fromAdvance > 0 ? {
+          onSaved: async ({ id, docNo }) => {
+            const done = await applyAdvance({
+              side: 'purchase', partyId: supplierId, bills: [{ billId: id, amount: fromAdvance }],
+              failTitle: language === 'hi' ? `बिल ${docNo} सहेजा गया, पर अग्रिम नहीं लगा` : `Bill ${docNo} is saved, but the advance was not applied`,
+            });
+            if (done) toast({ title: language === 'hi' ? `✅ बिल ${docNo} सहेजा गया` : `✅ Bill ${docNo} saved`, description: language === 'hi' ? `₹${fromAdvance.toLocaleString('en-IN')} अग्रिम से लगा।` : `₹${fromAdvance.toLocaleString('en-IN')} paid from the advance.` });
+          },
+        } : undefined);
         setSavedPurchaseNo(newPurchase.purchaseNo);
         setSavedPurchaseId(newPurchase.id || null);
         // Posting service: the server issues the number after this returns — DataContext toasts it then.
@@ -965,6 +990,10 @@ const PurchaseManagement: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                {advanceOffer && (
+                  <AdvanceOnBill side="purchase" offer={advanceOffer} billTotal={grandTotal} credit={paymentMode === 'credit'} text={advanceText} onText={setAdvanceText}
+                    onUseCredit={() => { setPaymentMode('credit'); setAdvanceText(null); }} hi={language === 'hi'} />
+                )}
                 {paymentMode === 'credit' && (
                   <CreditTermsField value={creditDays} billDate={purchaseDate} hi={language === 'hi'} onChange={v => { creditDaysTouched.current = true; setCreditDays(v); }} />
                 )}
