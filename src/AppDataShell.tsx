@@ -20,6 +20,7 @@ import { TransportOpsProvider } from '@/contexts/TransportOpsContext';
 import { ConsumerProvider } from '@/contexts/ConsumerDataContext';
 import ExportContextBinder from '@/components/ExportContextBinder';
 import { ConfirmHost } from '@/components/ConfirmHost';
+import { FirmGuard, FirmClosedNotice, isClosedToFirm } from '@/components/firm/FirmGuard';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { CapabilityGuard } from '@/components/CapabilityGuard';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -42,6 +43,7 @@ const AppDataProviders: React.FC<{ children: React.ReactNode }> = ({ children })
                 {/* In-page confirm / prompt / notice (lib/confirmAction) — only signed-in pages ask, so it lives in this
                     lazy chunk, not in the public entry. */}
                 <ConfirmHost />
+                <FirmGuard />
                 {children}
               </ConsumerProvider>
             </TransportOpsProvider>
@@ -55,7 +57,7 @@ export default AppDataProviders;
 
 /** Protected route body: login check, data-loading screen, then the app layout and capability guard. */
 export const ProtectedShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isFirmLogin, user } = useAuth();
   const { isLoading } = useData();
   const { language } = useLanguage();
   const { pathname, search } = useLocation();
@@ -64,6 +66,9 @@ export const ProtectedShell: React.FC<{ children: React.ReactNode }> = ({ childr
   useNoIndex();
   // Was this screen opened while signed out (a bookmark, a link in an email)?
   const arrivedSignedOut = React.useRef(!isAuthenticated).current;
+
+  // 211: a firm login with no society open has one screen — the chooser.
+  if (!isAuthenticated && isFirmLogin) return <Navigate to="/firm" replace />;
 
   if (!isAuthenticated) {
     // Remember where the user was going, so login can bring them back (audit 2026-11-16, J-3) — for a
@@ -86,7 +91,7 @@ export const ProtectedShell: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   }
 
-  return <MainLayout><CapabilityGuard><ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary></CapabilityGuard></MainLayout>;
+  return <MainLayout><CapabilityGuard><ErrorBoundary resetKey={pathname}>{user?.firm && isClosedToFirm(pathname) ? <FirmClosedNotice /> : children}</ErrorBoundary></CapabilityGuard></MainLayout>;
 };
 
 /** The app layout on its own (the super-admin screens use it without the capability guard). */

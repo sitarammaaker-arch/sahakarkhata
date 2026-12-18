@@ -343,7 +343,9 @@ for (const e of REGISTRY) {
 // p7_entries) and declared them, so this is now a strict bijection. The build-time
 // gate lives in scripts/test-schema-drift.mjs; this is the semantic version of it.
 const T12_ADOPTED = ['recoverables', 'kachi_aarat_entries', 'p7_entries'];
-const sqlTables = [...schema.keys()].sort();
+// 211: the firm access tables are not society data — see KNOWN_EXCLUSIONS in test-schema-drift.mjs.
+const NOT_SOCIETY_DATA = new Set(['firms', 'firm_users', 'firm_society_links', 'firm_staff_access', 'firm_active_society', 'firm_access_switch']);
+const sqlTables = [...schema.keys()].filter(t => !NOT_SOCIETY_DATA.has(t)).sort();
 const declaredTables = new Set(REGISTRY.map(e => e.table));
 const undeclared = sqlTables.filter(t => !declaredTables.has(t));
 const phantom = [...declaredTables].filter(t => !schema.has(t));

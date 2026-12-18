@@ -1,6 +1,7 @@
 import type { Voucher, Member, LedgerAccount, SocietySettings, VoucherCounters, Loan, Asset, AuditObjection, StockItem, StockMovement, Sale, Purchase, Employee, SalaryRecord, VoucherType, Supplier, Customer, HousingFlat, MaintenanceBill, HousingChargeHead, HousingFundInvestment, HousingComplaint, HousingParking, HousingTransfer, HousingInsurance, HousingAmc, HousingDocument, HousingBuilding, DairyRateChart, MilkEntry, DairySettlement, DairyDispatch, DairyInputIssue, DairyDistribution, WorkOrder, MusterEntry, Worker, Department, DepartmentBill, WorkerAdvance, PfEsiRun, ConsumerPrice, PatronageRun, PurchaseOrder, SalesReturn, PurchaseReturn, BankReconciliationRecord, TdsEntry, TdsChallan, TdsChallanLink, TransportVehicle, TransportTrip, VehicleExpense } from '@/types';
 import type { Farmer, ProcurementLot, ProcurementEvent, QualityTest, MoistureRecord, JForm, FinancialIntentRecord, PostingRequest, PostingRuleResult, FarmerSettlement, Crop, Variety, Season, Agency, ProcurementCentre, MSPRate, DeductionRule, QualitySpec, BardanaType, Arhtiya } from '@/lib/procurement';
 import type { BardanaMovement } from '@/lib/marketing/bardana';
+import { cacheOff } from '@/lib/firm/session';
 import type { ProcurementDispatch, AgencyBill } from '@/lib/marketing/agencyBilling';
 import type { DealerLicence, SchemeClaim } from '@/lib/marketing/dealerCompliance';
 import type { Transporter, HiredTrip } from '@/lib/marketing/transport';
@@ -1089,6 +1090,9 @@ export const DEFAULT_SOCIETY: SocietySettings = {
 };
 
 function get<T>(key: string, defaultValue: T): T {
+  // 211: these keys carry no society id. A firm user moves between societies in one browser, so their books are never
+  // read from here nor left here (a tab still showing society A could write A's copy after B was opened).
+  if (cacheOff()) return defaultValue;
   try {
     const stored = localStorage.getItem(key);
     return stored ? JSON.parse(stored) : defaultValue;
@@ -1103,6 +1107,7 @@ function get<T>(key: string, defaultValue: T): T {
 // a write that does not fit is dropped, and the now-stale copy of that key is removed so it is never read back.
 const quotaWarned = new Set<string>();
 function set<T>(key: string, value: T): void {
+  if (cacheOff()) return;
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {

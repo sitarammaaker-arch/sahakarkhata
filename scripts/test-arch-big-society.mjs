@@ -29,7 +29,7 @@ const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.error('  âœ
   const origWarn = console.warn; console.warn = (m) => warns.push(m);
   // eslint-disable-next-line no-new-func
   const js = set.replace('new Set<string>()', 'new Set()').replace(/function set<T>\(key: string, value: T\): void/, 'function set(key, value)');
-  const setFn = new Function(`${js}; return set;`)();
+  const setFn = new Function('cacheOff', `${js}; return set;`)(() => false);   // 211: a firm page keeps no cache; this is a society login
   let threw = false;
   try { setFn('vouchers', ['x'.repeat(50)]); setFn('vouchers', ['y'.repeat(50)]); } catch { threw = true; }
   console.warn = origWarn;

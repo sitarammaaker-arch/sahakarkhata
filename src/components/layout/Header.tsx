@@ -14,7 +14,7 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Languages, Bell, User, Settings, HelpCircle, Menu, LogOut, Search, Landmark, ShieldAlert, XCircle, Lock, CalendarClock, ShieldCheck, Warehouse, Sparkles, Mail } from 'lucide-react';
+import { Languages, Bell, User, Settings, HelpCircle, Menu, LogOut, Search, Landmark, ShieldAlert, XCircle, Lock, CalendarClock, ShieldCheck, Warehouse, Sparkles, Mail, Building2 } from 'lucide-react';
 import { buildComplianceCalendar, complianceNotifications } from '@/lib/complianceCalendar';
 import { cn } from '@/lib/utils';
 import { GlobalSearch } from '@/components/GlobalSearch';
@@ -102,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({ sidebarCollapsed, onMobileMenuTo
       >
         <div className="flex h-full items-center justify-between px-4 md:px-6">
           {/* Left side */}
-          <div className="flex items-center gap-3">
+          <div className={cn('flex items-center gap-3', user?.firm && 'min-w-0 pr-3')}>
             <Button variant="ghost" size="icon" className="md:hidden" onClick={onMobileMenuToggle}>
               <Menu className="h-5 w-5" />
             </Button>
@@ -131,6 +131,13 @@ export const Header: React.FC<HeaderProps> = ({ sidebarCollapsed, onMobileMenuTo
 
           {/* Right side */}
           <div className="flex items-center gap-1 md:gap-2 pr-1 md:pr-0">
+            {/* 211: an outside firm's user always sees whose books are open (the big name on the left) and how to change. */}
+            {user?.firm && (
+              <Button variant="default" size="sm" className="shrink-0 gap-2" title={user.firm.name} aria-label={language === 'hi' ? 'समिति बदलें' : 'Change society'} onClick={() => window.location.assign('/firm')}>
+                <Building2 className="h-4 w-4" />
+                <span className="hidden text-xs sm:inline">{language === 'hi' ? 'समिति बदलें' : 'Change society'}</span>
+              </Button>
+            )}
             {/* Ask — the ONLY way a logged-in user reaches /ask.
                 It is a public route in PublicLayout and appears in no app nav, so the
                 D-lane — which answers ONLY for a logged-in user, from their own ledger —
@@ -140,7 +147,7 @@ export const Header: React.FC<HeaderProps> = ({ sidebarCollapsed, onMobileMenuTo
             <Button
               variant="outline"
               size="sm"
-              className="gap-2 hidden sm:flex text-muted-foreground"
+              className={cn('gap-2 hidden sm:flex text-muted-foreground', user?.firm && 'sm:hidden')}
               onClick={() => navigate('/ask')}
               title={language === 'hi' ? 'सवाल पूछें — अपनी बही या लेखांकन के बारे में' : 'Ask a question — about your books or accounting'}
             >
@@ -151,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({ sidebarCollapsed, onMobileMenuTo
             <Button
               variant="ghost"
               size="icon"
-              className="sm:hidden"
+              className={cn('sm:hidden', user?.firm && 'hidden')}
               onClick={() => navigate('/ask')}
               aria-label={language === 'hi' ? 'पूछें' : 'Ask'}
             >
@@ -382,15 +389,16 @@ export const Header: React.FC<HeaderProps> = ({ sidebarCollapsed, onMobileMenuTo
                   <Settings className="h-4 w-4 mr-2" />
                   {t('settings')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setMfaOpen(true)}>
+                {/* 211: a firm login always has 2FA; its recovery codes are on /firm. */}
+                {!user?.firm && <DropdownMenuItem onClick={() => setMfaOpen(true)}>
                   <ShieldCheck className="h-4 w-4 mr-2" />
                   {language === 'hi' ? 'सुरक्षा (2FA)' : 'Security (2FA)'}
                   {user?.mfaEnabled && <Badge variant="outline" className="ml-auto text-[10px] px-1">ON</Badge>}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setEmailVerifyOpen(true)}>
+                </DropdownMenuItem>}
+                {!user?.firm && <DropdownMenuItem onClick={() => setEmailVerifyOpen(true)}>
                   <Mail className="h-4 w-4 mr-2" />
                   {language === 'hi' ? 'ईमेल verify' : 'Email verification'}
-                </DropdownMenuItem>
+                </DropdownMenuItem>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => window.open(localizePath('/help', language), '_blank', 'noopener')}>
                   <HelpCircle className="h-4 w-4 mr-2" />

@@ -45,6 +45,14 @@ const KNOWN_EXCLUSIONS = Object.freeze({
   // cutover (T-06 live / T-09); it becomes the AUTHORITATIVE store and will be registered for
   // backup then (and existing tables become its projections). Excluded while dormant.
   ledger_events: 'append-only event journal (T-06); dormant until the dual-write cutover, then the backup master',
+  // 211: who may enter, not what is in the books. A society's backup must not carry them, and a restore must never revive
+  // a link the society ended. (The whole database is covered by the platform's own backup.)
+  firms: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
+  firm_users: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
+  firm_society_links: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
+  firm_staff_access: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
+  firm_active_society: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
+  firm_access_switch: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
 });
 
 let fail = 0;

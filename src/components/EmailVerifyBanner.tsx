@@ -28,7 +28,7 @@ const EmailVerifyBanner: React.FC = () => {
 
   useEffect(() => {
     // A platform admin viewing a society is not a society user: nothing to verify (alerts reach them directly).
-    if (!user?.societyId || isSuperAdmin || snoozed()) { setShow(false); return; }
+    if (!user?.societyId || isSuperAdmin || user.firm || snoozed()) { setShow(false); return; }
     let alive = true;
     (async () => {
       try {

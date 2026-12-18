@@ -24,6 +24,7 @@ import {
   memberLoginEmailV2, loginAttemptKey, normalizeMemberNo, generatePin, canManagePortal, portalPlanAllowed,
   memberEligible, parseRequest, orphanReclaimable, MESSAGES,
 } from '../_shared/member-portal-core.mjs';
+import { isFirmToken } from '../_shared/firm.mjs';
 
 // SEC-03 (migration 085): a token that still owes a 2FA code gets nothing. getUser() verifies the
 // token; its payload is read only to refuse more (unreadable → pending).
@@ -73,6 +74,7 @@ Deno.serve(async (req) => {
   // ── 1. WHO is calling — verified by value, never from the body ──
   const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!bearer || bearer === anonKey) return fail('unauthenticated', 401);
+  if (isFirmToken(bearer)) return fail('forbidden', 403);
   if (mfaPending(bearer)) return fail('forbidden', 403);
   const { data: authData, error: authErr } = await createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

@@ -129,6 +129,7 @@ applied_migration 207
 applied_migration 208
 applied_migration 209
 applied_migration 210
+applied_migration 211
 column _member_ref_backup.id bigint not null default nextval('_member_ref_backup_id_seq'::regclass)
 column _member_ref_backup.old_member_id text not null
 column _member_ref_backup.row_id text not null
@@ -700,6 +701,44 @@ column financial_years.previous_fy_id uuid
 column financial_years.society_id text not null
 column financial_years.start_date date not null
 column financial_years.status text not null default 'open'::text
+column firm_access_switch.changed_at timestamp with time zone not null default now()
+column firm_access_switch.enabled boolean not null default false
+column firm_access_switch.id boolean not null default true
+column firm_access_switch.note text
+column firm_active_society.firm_user_id uuid not null
+column firm_active_society.link_id uuid not null
+column firm_active_society.opened_at timestamp with time zone not null default now()
+column firm_active_society.session_id text not null
+column firm_society_links.approved_at timestamp with time zone not null default now()
+column firm_society_links.approved_by text
+column firm_society_links.consent_version text
+column firm_society_links.ended_at timestamp with time zone
+column firm_society_links.ended_by text
+column firm_society_links.ended_reason text
+column firm_society_links.firm_id uuid not null
+column firm_society_links.id uuid not null default gen_random_uuid()
+column firm_society_links.kind text not null
+column firm_society_links.society_id uuid not null
+column firm_society_links.status text not null default 'active'::text
+column firm_staff_access.firm_user_id uuid not null
+column firm_staff_access.granted_at timestamp with time zone not null default now()
+column firm_staff_access.link_id uuid not null
+column firm_users.created_at timestamp with time zone not null default now()
+column firm_users.email text not null
+column firm_users.firm_id uuid not null
+column firm_users.id uuid not null default gen_random_uuid()
+column firm_users.is_active boolean not null default true
+column firm_users.mfa_enabled boolean not null default false
+column firm_users.name text not null
+column firm_users.role text not null
+column firms.code text not null default ('F'::text || upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 9)))
+column firms.created_at timestamp with time zone not null default now()
+column firms.declaration text
+column firms.declared_at timestamp with time zone
+column firms.id uuid not null default gen_random_uuid()
+column firms.kind text not null
+column firms.name text not null
+column firms.status text not null default 'active'::text
 column godowns.address text
 column godowns.branchId text
 column godowns.capacityMT numeric
@@ -2434,6 +2473,31 @@ constraint financial_years.financial_years_period_lock_in_year CHECK (((period_l
 constraint financial_years.financial_years_pkey PRIMARY KEY (id)
 constraint financial_years.financial_years_previous_fy_id_fkey FOREIGN KEY (previous_fy_id) REFERENCES financial_years(id)
 constraint financial_years.financial_years_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closing'::text, 'closed'::text, 'audited'::text])))
+constraint firm_access_switch.firm_access_switch_id_check CHECK (id)
+constraint firm_access_switch.firm_access_switch_pkey PRIMARY KEY (id)
+constraint firm_active_society.firm_active_society_firm_user_id_fkey FOREIGN KEY (firm_user_id) REFERENCES firm_users(id) ON DELETE CASCADE
+constraint firm_active_society.firm_active_society_link_id_fkey FOREIGN KEY (link_id) REFERENCES firm_society_links(id) ON DELETE CASCADE
+constraint firm_active_society.firm_active_society_pkey PRIMARY KEY (session_id)
+constraint firm_society_links.firm_society_links_check CHECK (((status = 'ended'::text) = (ended_at IS NOT NULL)))
+constraint firm_society_links.firm_society_links_firm_id_fkey FOREIGN KEY (firm_id) REFERENCES firms(id) ON DELETE CASCADE
+constraint firm_society_links.firm_society_links_kind_check CHECK ((kind = ANY (ARRAY['write'::text, 'audit'::text])))
+constraint firm_society_links.firm_society_links_pkey PRIMARY KEY (id)
+constraint firm_society_links.firm_society_links_society_id_fkey FOREIGN KEY (society_id) REFERENCES societies(id) ON DELETE CASCADE
+constraint firm_society_links.firm_society_links_status_check CHECK ((status = ANY (ARRAY['active'::text, 'ended'::text])))
+constraint firm_staff_access.firm_staff_access_firm_user_id_fkey FOREIGN KEY (firm_user_id) REFERENCES firm_users(id) ON DELETE CASCADE
+constraint firm_staff_access.firm_staff_access_link_id_fkey FOREIGN KEY (link_id) REFERENCES firm_society_links(id) ON DELETE CASCADE
+constraint firm_staff_access.firm_staff_access_pkey PRIMARY KEY (firm_user_id, link_id)
+constraint firm_users.firm_users_email_check CHECK (((email = lower(btrim(email))) AND (POSITION(('@'::text) IN (email)) > 1)))
+constraint firm_users.firm_users_email_key UNIQUE (email)
+constraint firm_users.firm_users_firm_id_fkey FOREIGN KEY (firm_id) REFERENCES firms(id) ON DELETE CASCADE
+constraint firm_users.firm_users_name_check CHECK ((btrim(name) <> ''::text))
+constraint firm_users.firm_users_pkey PRIMARY KEY (id)
+constraint firm_users.firm_users_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'staff'::text])))
+constraint firms.firms_code_key UNIQUE (code)
+constraint firms.firms_kind_check CHECK ((kind = ANY (ARRAY['accountant'::text, 'ca'::text, 'advocate'::text, 'other'::text])))
+constraint firms.firms_name_check CHECK ((btrim(name) <> ''::text))
+constraint firms.firms_pkey PRIMARY KEY (id)
+constraint firms.firms_status_check CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text])))
 constraint godowns.godowns_pkey PRIMARY KEY (id)
 constraint guide_certificates.guide_certificates_pkey PRIMARY KEY (cert_no)
 constraint housing_amc.housing_amc_pkey PRIMARY KEY (id)
@@ -2708,6 +2772,12 @@ execute _bill_voucher_amount_guard()
 execute _bill_voucher_counts(v vouchers)
 execute _cancel_voucher_core(p_sid text, p_id text, p_reason text, p_deleted_by text)
 execute _change_log_row()
+execute _firm_guard_table(p_table text)
+execute _firm_open_society()
+execute _firm_refuse_delete()
+execute _firm_refuse_delete_unless_unfinished()
+execute _firm_refuse_opening()
+execute _firm_session_society(p_email text, p_session text)
 execute _fy_balances(p_sid text, p_as_of date)
 execute _fy_close_post(p_sid text, p_no text, p_date date, p_narration text, p_ref text, p_legs jsonb, p_by text)
 execute _is_system_owned_voucher(p_id text, p_ref text) anon,authenticated
@@ -2809,6 +2879,20 @@ execute email_unsubscribe_token(p_email text)
 execute enqueue_compliance_due(p_society_id text, p_day date, p_items jsonb, p_pending_count integer)
 execute enqueue_notification(p_society_id text, p_template_key text, p_recipient text, p_payload jsonb, p_idempotency_key text, p_locale text, p_scheduled_at timestamp with time zone)
 execute enqueue_weekly_digest(p_society_id text, p_day date, p_compliance_due integer)
+execute firm_access_set(p_on boolean, p_note text)
+execute firm_admin_add_user(p_firm_code text, p_email text, p_name text, p_role text)
+execute firm_admin_create(p_name text, p_kind text, p_owner_email text, p_owner_name text, p_declaration text)
+execute firm_admin_link(p_firm_code text, p_society_id text, p_kind text, p_approved_by text, p_consent_version text)
+execute firm_admin_staff_access(p_email text, p_society_id text, p_on boolean)
+execute firm_admin_unlink(p_firm_code text, p_society_id text, p_by text, p_reason text)
+execute firm_close_society() authenticated
+execute firm_mfa_enroll(p_secret text, p_code text) authenticated
+execute firm_mfa_gen_recovery(p_code text) authenticated
+execute firm_mfa_verify(p_code text) authenticated
+execute firm_mfa_verify_recovery(p_code text) authenticated
+execute firm_my_societies() authenticated
+execute firm_my_status() authenticated
+execute firm_open_society(p_society_id text) authenticated
 execute force_blank_society_user_password() anon,authenticated
 execute get_all_societies() authenticated
 execute get_current_society_id() anon,authenticated
@@ -2816,6 +2900,7 @@ execute get_current_user_role() anon,authenticated
 execute get_error_log(p_limit integer) authenticated
 execute get_society_user_counts() authenticated
 execute guard_last_admin()
+execute guard_login_one_side()
 execute increment_blog_view(p_slug text) anon,authenticated
 execute is_platform_admin() authenticated
 execute is_society_admin(p_society_id text) anon,authenticated
@@ -2830,6 +2915,7 @@ execute jwt_can_read_party_pii(p_entity_type text) authenticated
 execute jwt_can_read_pii() anon,authenticated
 execute jwt_can_write() anon,authenticated
 execute jwt_can_write_members() anon,authenticated
+execute jwt_is_firm() anon,authenticated
 execute jwt_mfa_pending() anon,authenticated
 execute ledger_drift(p_sid text)
 execute link_voucher_reversal(p_original_id text, p_reversal_id text) authenticated
@@ -2925,6 +3011,12 @@ function _bill_voucher_amount_guard() returns trigger security definer set searc
 function _bill_voucher_counts(v vouchers) returns boolean security invoker set search_path="" volatility=i body_md5=baa0dcba96b8bfedca098ff65ab3fd17
 function _cancel_voucher_core(p_sid text, p_id text, p_reason text, p_deleted_by text) returns jsonb security definer set search_path="" volatility=v body_md5=822d402e11c1a1a48a592aeed790bd22
 function _change_log_row() returns trigger security definer set search_path="" volatility=v body_md5=d1db304ab07ad0fe1127a9df871137ed
+function _firm_guard_table(p_table text) returns void security invoker set search_path="" volatility=v body_md5=fdbac5fcdcc10482a2d4c7165d1e28bb
+function _firm_open_society() returns text security definer set search_path="" volatility=s body_md5=456e0c02ba30f2ca180a156f0f4b1c08
+function _firm_refuse_delete() returns trigger security definer set search_path="" volatility=v body_md5=dadb45c4835f717ea092f502d38060ea
+function _firm_refuse_delete_unless_unfinished() returns trigger security definer set search_path="" volatility=v body_md5=ac6ba70745039e9a0f7033ee2d7b6853
+function _firm_refuse_opening() returns trigger security definer set search_path="" volatility=v body_md5=046256e32a370b6220446b36ec19018b
+function _firm_session_society(p_email text, p_session text) returns TABLE(society_id text, role text) security definer set search_path="" volatility=s body_md5=f6cc310105b9ed1ef0abfbbbc32089b7
 function _fy_balances(p_sid text, p_as_of date) returns TABLE(account_id text, net bigint) security definer set search_path=public volatility=s body_md5=d12457e193eda26e9a96ada58fe6c148
 function _fy_close_post(p_sid text, p_no text, p_date date, p_narration text, p_ref text, p_legs jsonb, p_by text) returns text security definer set search_path=public volatility=v body_md5=328fa54a9cbd76e36f688dc78e8fe829
 function _is_system_owned_voucher(p_id text, p_ref text) returns text security invoker volatility=i body_md5=69247e6a87a8212812831d2c194b68f6
@@ -3007,7 +3099,7 @@ function apply_bill_advance(p_rows jsonb, p_by text) returns jsonb security defi
 function approve_voucher(p_id text, p_lines jsonb, p_approved_by text) returns jsonb security definer set search_path="" volatility=v body_md5=7ddc78eacdb8b9a4d7bae9d5315cdf37
 function assign_missing_account_codes(p_society_id text, p_apply boolean) returns TABLE(soc text, account_id text, new_code text) security invoker set search_path="" volatility=v body_md5=cac5967678a3ba2b006be7567613a710
 function attach_referral_at_signup(p_society_id text, p_code text, p_source text) returns jsonb security definer set search_path=public, extensions volatility=v body_md5=03dce7b69ca547f753e3f2a88c6d54e3
-function audit_log_stamp_actor() returns trigger security definer set search_path="" volatility=v body_md5=090854e8bdbcf1ea9aa35f4894b838ac
+function audit_log_stamp_actor() returns trigger security definer set search_path="" volatility=v body_md5=1f8c46464e837df2ce5498cf8ee229b5
 function backup_staleness(p_days integer) returns TABLE(society_id text, last_backup_at timestamp with time zone, live_vouchers bigint) security definer set search_path=public volatility=s body_md5=a2ec5cbee89500921d0fd34be9d80e3b
 function base32_decode(p_in text) returns bytea security invoker volatility=i body_md5=574d2480450d051d065f0fe3f6b1719e
 function cancel_stock_document(p_kind text, p_id text, p_reason text, p_by text) returns jsonb security definer set search_path="" volatility=v body_md5=76e9263a36c592a383a09d46a4182d87
@@ -3018,21 +3110,36 @@ function close_financial_year(p_fy_label text, p_authority text, p_closing_stock
 function complete_outbox(p_id uuid, p_ok boolean, p_provider_id text, p_error text, p_retryable boolean) returns text security definer set search_path=public volatility=v body_md5=a2410b72050f33159e453564b9a82806
 function compliance_reminder_targets() returns TABLE(society_id text, society_name text, state text, tan boolean, gstin boolean, has_employees boolean, filed_ids text[]) security definer set search_path=public volatility=s body_md5=8e5302f6346073ca367123d781c6f2a6
 function confirm_email_verification(p_token text) returns jsonb security definer set search_path=public, extensions volatility=v body_md5=2b85b55ee16c6e3acaeb884e03199969
-function current_user_society_ids() returns SETOF text security definer set search_path=public volatility=s body_md5=93858a9e3f6225af4deba4e41add670c
-function custom_access_token_hook(event jsonb) returns jsonb security definer set search_path=public volatility=s body_md5=af8bbcda48fb9d19d0efd0940a9a1343
+function current_user_society_ids() returns SETOF text security definer set search_path=public volatility=s body_md5=1aae62a629eeb76150526899d62487bc
+function custom_access_token_hook(event jsonb) returns jsonb security definer set search_path=public volatility=s body_md5=29212d2ff2806c5673c094d8208d2891
 function edit_voucher(p_voucher jsonb, p_lines jsonb, p_producer text) returns jsonb security definer set search_path="" volatility=v body_md5=c407101d7e87c5c381ba0e2f57746864
 function email_health() returns jsonb security definer set search_path=public volatility=s body_md5=dacc31e8a9b1b4dadaac2f6db74659ac
 function email_unsubscribe_token(p_email text) returns text security definer set search_path=public, extensions volatility=v body_md5=04c721448d6bf6e63a35dd467a6155d8
 function enqueue_compliance_due(p_society_id text, p_day date, p_items jsonb, p_pending_count integer) returns integer security definer set search_path=public volatility=v body_md5=9452aff90e4d03703f155c8201a7f4d1
 function enqueue_notification(p_society_id text, p_template_key text, p_recipient text, p_payload jsonb, p_idempotency_key text, p_locale text, p_scheduled_at timestamp with time zone) returns uuid security definer set search_path=public volatility=v body_md5=222e0acc438783afa9940adfcc397a54
 function enqueue_weekly_digest(p_society_id text, p_day date, p_compliance_due integer) returns integer security definer set search_path=public volatility=v body_md5=095b9f891c25da2f98bc48eddd0846e0
+function firm_access_set(p_on boolean, p_note text) returns text security invoker set search_path="" volatility=v body_md5=4191fda43f9e9a859b4a292790c6969e
+function firm_admin_add_user(p_firm_code text, p_email text, p_name text, p_role text) returns text security invoker set search_path="" volatility=v body_md5=952038f9b68b2bd7574071dc149e2620
+function firm_admin_create(p_name text, p_kind text, p_owner_email text, p_owner_name text, p_declaration text) returns text security invoker set search_path="" volatility=v body_md5=b6cc6a7e82bdc2cbbec8b2992c95bfe4
+function firm_admin_link(p_firm_code text, p_society_id text, p_kind text, p_approved_by text, p_consent_version text) returns text security invoker set search_path="" volatility=v body_md5=88661c47e49e2c21d0878cd1b8b87403
+function firm_admin_staff_access(p_email text, p_society_id text, p_on boolean) returns text security invoker set search_path="" volatility=v body_md5=7dc732a866b7f447a2a5e29c2eb6955b
+function firm_admin_unlink(p_firm_code text, p_society_id text, p_by text, p_reason text) returns text security invoker set search_path="" volatility=v body_md5=1e6c8fb5834acbfd9a1d215b7facd30c
+function firm_close_society() returns void security definer set search_path="" volatility=v body_md5=1c1e518d71ebcba3a82b473f6754859f
+function firm_mfa_enroll(p_secret text, p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=186017ab01eb1dee639e944faf14441e
+function firm_mfa_gen_recovery(p_code text) returns text[] security definer set search_path=public, extensions volatility=v body_md5=a1eb9f5b6b6bd90a7818736baf6c4f60
+function firm_mfa_verify(p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=a661109f93d329087ec6a34ebb663e1b
+function firm_mfa_verify_recovery(p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=9fc79cbcb2fe1eabacdbb29be334f91e
+function firm_my_societies() returns TABLE(society_id text, society_name text, kind text) security definer set search_path="" volatility=s body_md5=ccf9cc66ae97287aef8682148e6c1717
+function firm_my_status() returns jsonb security definer set search_path="" volatility=s body_md5=9a6475d01741e64ce38c8538687af256
+function firm_open_society(p_society_id text) returns jsonb security definer set search_path="" volatility=v body_md5=b017f2d284a37307fbeb1d6a9128383f
 function force_blank_society_user_password() returns trigger security invoker set search_path="" volatility=v body_md5=41b690b3a30e4781a33885f3080774e4
 function get_all_societies() returns TABLE(id text, name text, registration_no text, society_type text, district text, state text, plan text, trial_ends_at date, plan_expires_at date, is_locked boolean, subscription_notes text, created_at timestamp with time zone) security definer set search_path=public, extensions volatility=v body_md5=fcc1bd45b4c1f11ab6e92f279861865c
-function get_current_society_id() returns text security definer set search_path="" volatility=s body_md5=4f084ed6cb95311db5608a4fba14ffdd
+function get_current_society_id() returns text security definer set search_path="" volatility=s body_md5=77cab3056292a18d3817c698d2d2149a
 function get_current_user_role() returns text security definer set search_path="" volatility=s body_md5=0efcd8d46a9235d5d916bbfcd437352c
 function get_error_log(p_limit integer) returns TABLE(id text, created_at timestamp with time zone, source text, message text, url text, society_id text, actor_name text) security definer set search_path=public, extensions volatility=v body_md5=bd4c8038ea7c40659e630f98064e9a36
 function get_society_user_counts() returns TABLE(society_id text, user_count bigint) security definer set search_path=public, extensions volatility=v body_md5=101c5524d42550eb41d4feb886b3092e
 function guard_last_admin() returns trigger security definer set search_path="" volatility=v body_md5=a46b935d4b3f6250ea630a23faa8eaa8
+function guard_login_one_side() returns trigger security definer set search_path="" volatility=v body_md5=d016b0536ca9be51e765294ae6de3a33
 function increment_blog_view(p_slug text) returns bigint security definer set search_path=public volatility=v body_md5=535500434adeb7908452008968cb128e
 function is_platform_admin() returns boolean security definer set search_path=public, extensions volatility=s body_md5=8ec77578a7a27a02d09ccc1e073ff98d
 function is_society_admin(p_society_id text) returns boolean security definer set search_path=public volatility=s body_md5=2a9102af0a94e468e3baabd5af93f815
@@ -3047,6 +3154,7 @@ function jwt_can_read_party_pii(p_entity_type text) returns boolean security inv
 function jwt_can_read_pii() returns boolean security invoker set search_path=public volatility=s body_md5=f009a0fa2b806f1a738c01f3755aad28
 function jwt_can_write() returns boolean security invoker set search_path=public volatility=s body_md5=ff44957c53cd99351410b09df8e36ffa
 function jwt_can_write_members() returns boolean security invoker set search_path=public volatility=s body_md5=f009a0fa2b806f1a738c01f3755aad28
+function jwt_is_firm() returns boolean security invoker set search_path="" volatility=s body_md5=d00105f15a35904f1a867d0cef3f5b98
 function jwt_mfa_pending() returns boolean security invoker set search_path="" volatility=s body_md5=66cbcca185038f27a651657e950d31cf
 function ledger_drift(p_sid text) returns TABLE(society_id text, journal_accounts integer, journal_abs_minor bigint, entries_accounts integer, entries_abs_minor bigint) security definer set search_path=public volatility=s body_md5=b04ae82780dda1fbdf31f52ea1e7db0a
 function link_voucher_reversal(p_original_id text, p_reversal_id text) returns jsonb security definer set search_path="" volatility=v body_md5=6073a4f66d0d43becaec3890603617c3
@@ -3109,7 +3217,7 @@ function society_email_log(p_limit integer) returns TABLE(created_at timestamp w
 function society_empty_tables(p_society_id text, p_tables text[]) returns text[] security invoker set search_path=public volatility=s body_md5=0bf9d928254be5624e7eace4faf55868
 function society_has_users(p_society_id text) returns boolean security definer set search_path=public volatility=s body_md5=8261cf89c88842a51680dcd2a999c464
 function subscription_writable(p_sid text) returns boolean security definer set search_path="" volatility=s body_md5=b6c08c485b8cdbd67f7d9f3bb990a758
-function sync_account_opening_event(p_account_id text, p_target_minor bigint) returns jsonb security definer set search_path="" volatility=v body_md5=154f341e5c1cbb217d77d401ace3c2cd
+function sync_account_opening_event(p_account_id text, p_target_minor bigint) returns jsonb security definer set search_path="" volatility=v body_md5=be62e938f587e9f825b3ad8c5c888178
 function tg_financial_year_for_new_society() returns trigger security definer set search_path=public volatility=v body_md5=7552c072237cc250ad4d5dc91bd6e0fa
 function tg_invoice_partner_commission() returns trigger security definer set search_path=public, extensions volatility=v body_md5=178574bc2dac3932e88581af29222923
 function tg_new_society_trial() returns trigger security definer set search_path=public volatility=v body_md5=6397a65280e52430c7e7c610ad54c5ca
@@ -3250,6 +3358,12 @@ grant feedback.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPD
 grant financial_years.anon REFERENCES,SELECT,TRIGGER
 grant financial_years.authenticated REFERENCES,SELECT,TRIGGER
 grant financial_years.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+grant firm_access_switch.service_role SELECT
+grant firm_active_society.service_role SELECT
+grant firm_society_links.service_role SELECT
+grant firm_staff_access.service_role SELECT
+grant firm_users.service_role SELECT
+grant firms.service_role SELECT
 grant godowns.anon DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant godowns.authenticated DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant godowns.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
@@ -3580,6 +3694,8 @@ index CREATE INDEX idx_elections_society ON public.elections USING btree (societ
 index CREATE INDEX idx_eway_bills_society ON public.eway_bills USING btree (society_id)
 index CREATE INDEX idx_feedback_created ON public.feedback USING btree (created_at DESC)
 index CREATE INDEX idx_feedback_status ON public.feedback USING btree (status)
+index CREATE INDEX idx_firm_society_links_society ON public.firm_society_links USING btree (society_id)
+index CREATE INDEX idx_firm_users_firm ON public.firm_users USING btree (firm_id)
 index CREATE INDEX idx_housing_amc_society ON public.housing_amc USING btree (society_id)
 index CREATE INDEX idx_housing_buildings_society ON public.housing_buildings USING btree (society_id)
 index CREATE INDEX idx_housing_charge_heads_society ON public.housing_charge_heads USING btree (society_id)
@@ -3670,6 +3786,7 @@ index CREATE INDEX vouchers_jurisdiction_idx ON public.vouchers USING btree (soc
 index CREATE UNIQUE INDEX accounts_society_code_uniq ON public.accounts USING btree (society_id, code) WHERE (code IS NOT NULL)
 index CREATE UNIQUE INDEX financial_years_one_closing ON public.financial_years USING btree (society_id) WHERE (status = 'closing'::text)
 index CREATE UNIQUE INDEX financial_years_one_open ON public.financial_years USING btree (society_id) WHERE (status = 'open'::text)
+index CREATE UNIQUE INDEX firm_society_links_one_live ON public.firm_society_links USING btree (firm_id, society_id) WHERE (status = 'active'::text)
 index CREATE UNIQUE INDEX housing_complaints_no_uniq ON public.housing_complaints USING btree (society_id, "complaintNo") WHERE ("isDeleted" = false)
 index CREATE UNIQUE INDEX housing_parking_slot_uniq ON public.housing_parking USING btree (society_id, "slotNo") WHERE ("isDeleted" = false)
 index CREATE UNIQUE INDEX ledger_events_aggregate_seq ON public.ledger_events USING btree (society_id, aggregate_type, aggregate_id, sequence)
@@ -4200,6 +4317,12 @@ table error_log rls=t force=f
 table eway_bills rls=t force=f
 table feedback rls=t force=f
 table financial_years rls=t force=f
+table firm_access_switch rls=t force=f
+table firm_active_society rls=t force=f
+table firm_society_links rls=t force=f
+table firm_staff_access rls=t force=f
+table firm_users rls=t force=f
+table firms rls=t force=f
 table godowns rls=t force=f
 table guide_certificates rls=t force=f
 table housing_amc rls=t force=f
@@ -4430,6 +4553,191 @@ trigger CREATE TRIGGER change_log_row AFTER INSERT OR DELETE OR UPDATE ON public
 trigger CREATE TRIGGER change_log_row AFTER INSERT OR DELETE OR UPDATE ON public.work_orders FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _change_log_row()
 trigger CREATE TRIGGER change_log_row AFTER INSERT OR DELETE OR UPDATE ON public.worker_advances FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _change_log_row()
 trigger CREATE TRIGGER change_log_row AFTER INSERT OR DELETE OR UPDATE ON public.workers FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _change_log_row()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public._member_ref_backup FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.account_reclass_log FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.account_roles FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.account_seed_log FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.accounts FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.assets FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.audit_log FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.audit_objections FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.bank_reconciliations FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.bill_advance_adjustments FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.branches FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.budgets FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.change_log FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.compliance_filings FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.consumer_patronage_runs FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.consumer_price_lists FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.consumer_purchase_orders FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.customers FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.dairy_dispatches FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.dairy_distributions FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.dairy_input_issues FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.dairy_rate_charts FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.dairy_settlements FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.data_fix_log FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.department_bills FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.departments FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.deposit_accounts FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.deposit_transactions FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.document_sequences FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.elections FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.employees FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.error_log FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.eway_bills FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.feedback FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.financial_years FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.godowns FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_amc FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_buildings FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_charge_heads FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_complaints FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_documents FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_flats FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_fund_investments FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_insurance FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_parking FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_transfers FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.hsn_master FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.invoices FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.kachi_aarat_entries FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.kcc_loans FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.ledger_events FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.loan_interest_accruals FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.loans FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.maintenance_bills FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.marketing_dealer_licences FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.marketing_hired_trips FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.marketing_scheme_claims FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.marketing_transporters FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.meeting_register FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.member_distribution_runs FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.member_identity FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.member_portal_users FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.members FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.milk_entries FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.muster_entries FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.notification_outbox FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.orders FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.p7_entries FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.partner_commissions FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.party_identity FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.pf_esi_runs FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_agencies FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_agency_bills FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_arhtiyas FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_bardana_movements FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_bardana_types FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_centres FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_crops FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_deduction_rules FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_dispatches FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_events FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_farmers FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_financial_intents FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_jform_counters FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_jforms FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_lots FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_moisture_records FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_msp_rates FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_posting_requests FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_posting_rule_results FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_quality_specs FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_quality_tests FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_seasons FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_settlement_counters FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_settlements FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.procurement_varieties FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.purchase_returns FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.purchases FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.recoverables FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.referral_attribution_events FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.referral_attributions FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.restore_staging FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.salary_records FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete_unless_unfinished()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.sales FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.sales_returns FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.societies FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.society_activities FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.society_capabilities FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.society_flags FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.society_settings FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.society_users FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.stock_items FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.stock_movements FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.stock_verifications FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.subscriptions FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.suppliers FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.tds_challan_links FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.tds_challans FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.tds_entries FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.transport_trips FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.transport_vehicle_expenses FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.transport_vehicles FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.voucher_attachments FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.voucher_entries FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.voucher_lines FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.vouchers FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.work_orders FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.worker_advances FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.workers FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_opening_change BEFORE INSERT OR UPDATE OF "openingBalance", "openingBalanceType" ON public.accounts FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_opening()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.assets FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.audit_objections FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.bank_reconciliations FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.bill_advance_adjustments FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.consumer_patronage_runs FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.consumer_price_lists FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.consumer_purchase_orders FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.dairy_dispatches FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.dairy_distributions FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.dairy_input_issues FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.dairy_rate_charts FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.dairy_settlements FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.department_bills FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.departments FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.employees FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_amc FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_buildings FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_charge_heads FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_complaints FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_documents FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_flats FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_fund_investments FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_insurance FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_parking FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.housing_transfers FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.kachi_aarat_entries FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.loan_interest_accruals FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.loans FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.maintenance_bills FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.marketing_dealer_licences FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.marketing_hired_trips FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.marketing_scheme_claims FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.member_distribution_runs FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.members FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.muster_entries FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.pf_esi_runs FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.procurement_agency_bills FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.procurement_dispatches FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.procurement_settlements FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.purchase_returns FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.purchases FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.recoverables FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.sales FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.sales_returns FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.society_activities FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.tds_challans FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.tds_entries FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.transport_trips FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.transport_vehicle_expenses FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.transport_vehicles FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.voucher_attachments FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.vouchers FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.work_orders FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.worker_advances FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.workers FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER member_id_blank_to_null BEFORE INSERT OR UPDATE ON public.loans FOR EACH ROW EXECUTE FUNCTION _member_id_blank_to_null()
 trigger CREATE TRIGGER member_id_blank_to_null BEFORE INSERT OR UPDATE ON public.vouchers FOR EACH ROW EXECUTE FUNCTION _member_id_blank_to_null()
 trigger CREATE TRIGGER members_fy_lock_guard BEFORE INSERT OR DELETE OR UPDATE ON public.members FOR EACH ROW EXECUTE FUNCTION members_fy_lock_guard()
@@ -4456,6 +4764,9 @@ trigger CREATE TRIGGER trg_financial_year_for_new_society AFTER INSERT OR UPDATE
 trigger CREATE TRIGGER trg_force_blank_su_password BEFORE INSERT OR UPDATE ON public.society_users FOR EACH ROW EXECUTE FUNCTION force_blank_society_user_password()
 trigger CREATE TRIGGER trg_guard_last_admin BEFORE DELETE OR UPDATE ON public.society_users FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION guard_last_admin()
 trigger CREATE TRIGGER trg_invoice_partner_commission AFTER INSERT ON public.invoices FOR EACH ROW EXECUTE FUNCTION tg_invoice_partner_commission()
+trigger CREATE TRIGGER trg_login_one_side BEFORE INSERT OR UPDATE OF email ON public.firm_users FOR EACH ROW EXECUTE FUNCTION guard_login_one_side()
+trigger CREATE TRIGGER trg_login_one_side BEFORE INSERT OR UPDATE OF email ON public.platform_admins FOR EACH ROW EXECUTE FUNCTION guard_login_one_side()
+trigger CREATE TRIGGER trg_login_one_side BEFORE INSERT OR UPDATE OF email ON public.society_users FOR EACH ROW EXECUTE FUNCTION guard_login_one_side()
 trigger CREATE TRIGGER trg_new_society_trial AFTER INSERT ON public.societies FOR EACH ROW EXECUTE FUNCTION tg_new_society_trial()
 trigger CREATE TRIGGER trg_notify_fy_unlock AFTER UPDATE ON public.society_settings FOR EACH ROW EXECUTE FUNCTION tg_notify_fy_unlock()
 trigger CREATE TRIGGER trg_notify_society_user_ins AFTER INSERT ON public.society_users FOR EACH ROW EXECUTE FUNCTION tg_notify_society_user()

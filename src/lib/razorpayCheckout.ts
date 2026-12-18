@@ -7,6 +7,8 @@
  * opens the checkout with the server-issued order. The publishable Key ID comes back
  * from create-order; no secret ever reaches the client.
  */
+import { isFirmTab } from '@/lib/firm/session';
+import { firmClosedText } from '@/lib/firm/messages';
 import { supabase } from '@/lib/supabase';
 
 interface RazorpayOptions {
@@ -48,6 +50,7 @@ export async function startCheckout(
     buyer?: { name: string; gstin: string; stateCode: string; address: string };
   },
 ): Promise<{ ok: boolean; error?: string; buyerSaved?: boolean }> {
+  if (isFirmTab()) return { ok: false, error: firmClosedText() };   // 211: the server refuses too
   const { data, error } = await supabase.functions.invoke('create-order', {
     body: { plan, society_id: societyId, ...(opts?.buyer ? { buyer: opts.buyer } : {}) },
   });
