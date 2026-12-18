@@ -43,7 +43,7 @@ import { useToast } from '@/hooks/use-toast';
 import { WhatsAppShareButton } from '@/components/WhatsAppShareButton';
 import { saleBillMessage } from '@/lib/whatsappShare';
 import { useConsumerData } from '@/contexts/ConsumerDataContext';
-import { getBillReceivedMap, getBillStatus, getSaleReturnedMap } from '@/lib/billUtils';
+import { getBillPaymentState, getBillReceivedMap, getBillStatus, getSaleReturnedMap, getVouchersByBill } from '@/lib/billUtils';
 import type { SaleItem, PaymentMode } from '@/types';
 import { useOpenOnNew } from '@/hooks/useOpenOnNew';
 import CreditTermsField from '@/components/CreditTermsField';
@@ -372,6 +372,13 @@ const SaleManagement: React.FC = () => {
   const billSettled = useMemo(() => getBillReceivedMap(vouchers), [vouchers]);
   const billReturned = useMemo(() => getSaleReturnedMap(salesReturns), [salesReturns]);
 
+  const billVouchers = useMemo(() => getVouchersByBill(vouchers), [vouchers]);
+
+  // What a credit bill prints about its payment. Not for member store credit (recovered through Member Credit).
+  const salePaymentState = (sale: typeof sales[number]) => sale.paymentMode === 'credit' && !sale.memberId
+    ? getBillPaymentState({ id: sale.id, date: sale.date, total: sale.grandTotal ?? sale.netAmount ?? 0 }, billVouchers.get(sale.id) ?? [], billReturned[sale.id] || 0)
+    : undefined;
+
   // WhatsApp share: to the linked customer, else the walk-in phone, else the member buyer.
   const saleShare = (sale: typeof sales[number]) => {
     const customer = sale.customerId ? customers.find(c => c.id === sale.customerId) : undefined;
@@ -379,13 +386,14 @@ const SaleManagement: React.FC = () => {
     // A member's store-credit sale is recovered through Member Credit, not bill-wise — its balance isn't known here.
     const balance = sale.paymentMode === 'credit' && !sale.memberId
       ? getBillStatus(sale, billSettled[sale.id] || 0, billReturned[sale.id] || 0).balance : undefined;
+    const fromAdvance = salePaymentState(sale)?.kind === 'paid-advance';
     return {
       phone: customer?.mobile || customer?.phone || sale.customerPhone || member?.phone,
       message: saleBillMessage({
         customerName: customer?.legalName || customer?.name || sale.customerName || member?.name,
         societyName: society.nameHi || society.name,
         saleNo: sale.saleNo, date: fmtDate(sale.date), grandTotal: sale.grandTotal || sale.netAmount,
-        paymentMode: sale.paymentMode, itemCount: sale.items.length, balance,
+        paymentMode: sale.paymentMode, itemCount: sale.items.length, balance, fromAdvance,
       }),
     };
   };
@@ -448,6 +456,7 @@ const SaleManagement: React.FC = () => {
         taxAmount: sale.taxAmount || 0,
         grandTotal: sale.grandTotal || sale.netAmount,
         paymentMode: sale.paymentMode,
+        paymentStatus: salePaymentState(sale),
         creditDays: sale.creditDays,
         dueDate: sale.dueDate,
         lateFeeRule: sale.lateFeeRule,

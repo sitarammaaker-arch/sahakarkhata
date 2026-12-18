@@ -56,13 +56,15 @@ export function saleBillMessage(p: {
   paymentMode?: string; itemCount?: number;
   /** Credit bill: what is still unpaid today (bill-wise receipts applied). Absent ⇒ not known (e.g. member store credit). */
   balance?: number;
+  /** Paid in full with money received before the bill. */
+  fromAdvance?: boolean;
 }): string {
   const credit = p.paymentMode === 'credit';
   const known = credit && typeof p.balance === 'number';
   const bal = known ? Math.max(0, Number(p.balance) || 0) : 0;
   const dueLines = !credit ? [``, `धन्यवाद।`]
     : !known ? [``, `यह उधार बिल है — कृपया समय पर भुगतान करें।`]
-    : bal < 0.005 ? [``, `इस बिल का पूरा भुगतान हो चुका है। धन्यवाद।`]
+    : bal < 0.005 ? [``, p.fromAdvance ? `इस बिल का पूरा भुगतान आपके अग्रिम से हो चुका है। धन्यवाद।` : `इस बिल का पूरा भुगतान हो चुका है। धन्यवाद।`]
     : bal < p.grandTotal - 0.005 ? [`जमा हो चुका: ${rupees(p.grandTotal - bal)}`, `अभी बाकी: ${rupees(bal)}`, ``, `कृपया बाकी राशि समय पर जमा करें।`]
     : [`अभी बाकी: ${rupees(bal)}`, ``, `कृपया समय पर भुगतान करें।`];
   return [
@@ -73,7 +75,8 @@ export function saleBillMessage(p: {
     `तारीख: ${p.date}`,
     ...(p.itemCount ? [`सामान: ${p.itemCount} आइटम`] : []),
     `कुल राशि: ${rupees(p.grandTotal)}`,
-    ...(p.paymentMode && MODE_HI[p.paymentMode] ? [`भुगतान: ${MODE_HI[p.paymentMode]}`] : []),
+    // A settled credit bill is not called "उधार" — the closing line says it is paid.
+    ...(p.paymentMode && MODE_HI[p.paymentMode] && !(known && bal < 0.005) ? [`भुगतान: ${MODE_HI[p.paymentMode]}`] : []),
     ...dueLines,
     ...signOff(p.societyName),
   ].join('\n');

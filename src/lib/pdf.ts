@@ -6,7 +6,8 @@ import { rpParticulars } from '@/lib/ledger/rpLabel';
 import type { SocietySettings, AccountBalance, CashBookEntry, BankBookEntry, LedgerAccount, Member, MemberLedgerEntry, ReceiptsPaymentsData, Loan, Asset, AuditObjection, Employee, SalaryRecord, Voucher, HousingFlat, MaintenanceBill, LateFeeRule, StockVerification } from '@/types';
 import { ACCOUNT_IDS } from '@/lib/storage';
 import { getVoucherLines } from '@/lib/voucherUtils';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
+import type { BillPaymentState } from '@/lib/billUtils';
 import { INDIAN_STATES } from '@/lib/constants';
 import { getStateAuditFormat } from '@/lib/stateAuditFormats';
 import { statutoryLimits, scheduleLimitsLine } from '@/lib/rules/statutoryLimits';
@@ -3045,6 +3046,46 @@ function _numToWordsIN(num: number): string {
   return str + ' Only';
 }
 
+/** "Payment Mode: CASH", or for a credit bill its TERMS — whether it has been paid is the payment-status block. */
+const paymentTermPair = (mode: string): [string, string] =>
+  mode === 'credit' ? ['Payment Terms', 'Credit'] : ['Payment Mode', mode.toUpperCase()];
+
+const MAX_PAYMENT_REFS = 5;
+
+/**
+ * Payment status of a credit bill as of the print date, with the receipts / payments behind it. Returns the next y.
+ * Dated, because the same bill printed later can say something else.
+ */
+function drawPaymentStatus(doc: jsPDF, font: string, state: BillPaymentState, side: 'sale' | 'purchase', left: number, right: number, y: number): number {
+  const word = side === 'sale' ? 'Receipt' : 'Payment';
+  const headline = state.kind === 'paid-advance' ? 'Paid in full from advance'
+    : state.kind === 'paid' ? (state.payments.length ? 'Paid in full' : 'Settled')
+    : state.kind === 'partial' ? `Part paid - balance ${fmt(state.balance)}`
+    : `Unpaid - balance ${fmt(state.balance)}`;
+  const lines = state.payments.slice(0, MAX_PAYMENT_REFS)
+    .map(p => `${p.isAdvance ? 'Advance ' + word.toLowerCase() : word} ${p.voucherNo}  |  ${fmtDate(p.date)}  |  ${fmt(p.amount)}`);
+  const more = state.payments.length - MAX_PAYMENT_REFS;
+  if (more > 0) lines.push(`and ${more} more`);
+  if (state.returned > 0.01) lines.push(`Returns adjusted  |  ${fmt(state.returned)}`);
+
+  const boxH = 7 + lines.length * 4 + (lines.length ? 1.5 : 0);
+  if (y + boxH > doc.internal.pageSize.height - 45) { doc.addPage(); y = 16; }
+  const color: [number, number, number] = state.balance <= 0.01 ? [22, 101, 52] : [154, 52, 18];
+  doc.setDrawColor(...color);
+  doc.setLineWidth(0.3);
+  doc.rect(left, y, right - left, boxH, 'S');
+  doc.setFontSize(8.5);
+  doc.setFont(font, 'bold');
+  doc.setTextColor(...color);
+  doc.text(`Payment status (as on ${fmtDate(todayStr())}): ${headline}`, left + 3, y + 4.8);
+  doc.setFont(font, 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(60);
+  lines.forEach((l, i) => doc.text(l, left + 3, y + 9.5 + i * 4));
+  doc.setTextColor(0);
+  return y + boxH + 5;
+}
+
 export interface SaleInvoiceInput {
   saleNo: string;
   date: string;
@@ -3088,6 +3129,8 @@ export interface SaleInvoiceInput {
   /** 115 · round off to the rupee (already inside grandTotal) */
   roundOff?: number;
   paymentMode: string;
+  /** Credit bills only. Absent = not known here (member store credit) and nothing is printed. */
+  paymentStatus?: BillPaymentState;
   narration?: string;
 }
 
@@ -3240,7 +3283,7 @@ export function generateSaleInvoicePDF(input: SaleInvoiceInput, society: Society
     ['Invoice No.', input.saleNo],
     ['Invoice Date', fmtDate(input.date)],
     ['Place of Supply', input.customer.placeOfSupply || input.customer.state || '—'],
-    ['Payment Mode', input.paymentMode.toUpperCase()],
+    paymentTermPair(input.paymentMode),
   ];
   for (const [k, v] of metaPairs) {
     doc.setFont(font, 'normal');
@@ -3350,6 +3393,8 @@ export function generateSaleInvoicePDF(input: SaleInvoiceInput, society: Society
   doc.text(words, left + 32, ty, { maxWidth: pageW - left - 32 - 12 });
   ty += 7;
 
+  if (input.paymentStatus) ty = drawPaymentStatus(doc, font, input.paymentStatus, 'sale', left, right, ty);
+
   // ── Bank / UPI details (if seller has them in society settings) ─────────────
   // Printed in a bordered panel so the customer can read the account and pay
   // directly, with a Scan-to-Pay UPI QR beside it when a UPI ID is set. Shown
@@ -3404,12 +3449,14 @@ export function generateSaleInvoicePDF(input: SaleInvoiceInput, society: Society
     // image) keep the function synchronous and the QR crisp at any zoom. Wrapped
     // so a QR failure can never break the invoice.
     let qrBottom = ty;
-    if (society.upiId) {
+    // Asks only for what is still owed: a paid bill carries no QR, a part-paid one asks for the balance.
+    const amountDue = input.paymentStatus ? input.paymentStatus.balance : input.grandTotal;
+    if (society.upiId && amountDue > 0.01) {
       try {
         const upiUri =
           `upi://pay?pa=${encodeURIComponent(society.upiId)}` +
           `&pn=${encodeURIComponent(society.name || 'Society')}` +
-          `&am=${input.grandTotal.toFixed(2)}&cu=INR` +
+          `&am=${amountDue.toFixed(2)}&cu=INR` +
           `&tn=${encodeURIComponent(`Invoice ${input.saleNo}`)}`;
         const qr = QRCode.create(upiUri, { errorCorrectionLevel: 'M' });
         const size = qr.modules.size;
@@ -4016,6 +4063,8 @@ export interface PurchaseRecordInput {
   cashDiscount?: number;
   roundOff?: number;
   paymentMode: string;
+  /** Credit bills only. Absent = not known here (member store credit) and nothing is printed. */
+  paymentStatus?: BillPaymentState;
   narration?: string;
 }
 
@@ -4164,7 +4213,7 @@ export function generatePurchaseRecordPDF(input: PurchaseRecordInput, society: S
     ...(input.supplierBillDate ? [['Bill Date', fmtDate(input.supplierBillDate)] as [string, string]] : []),
     ['Date', fmtDate(input.date)],
     ['Place of Supply', input.supplier.placeOfSupply || input.supplier.state || '—'],
-    ['Payment Mode', input.paymentMode.toUpperCase()],
+    paymentTermPair(input.paymentMode),
   ];
   for (const [k, v] of metaPairs) {
     doc.setFont(font, 'normal');
@@ -4270,6 +4319,8 @@ export function generatePurchaseRecordPDF(input: PurchaseRecordInput, society: S
   const words = _numToWordsIN(netPayable);
   doc.text(words, left + 32, ty, { maxWidth: pageW - left - 32 - 12 });
   ty += 7;
+
+  if (input.paymentStatus) ty = drawPaymentStatus(doc, font, input.paymentStatus, 'purchase', left, right, ty) + 2;
 
   // ── Supplier bank details (for our payment) ────────────────────────────────
   if (input.supplier.bankName || input.supplier.accountNo) {

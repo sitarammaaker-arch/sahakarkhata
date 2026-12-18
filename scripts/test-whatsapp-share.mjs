@@ -55,6 +55,9 @@ const part = w.saleBillMessage({ saleNo: 'S-12', date: 'd', grandTotal: 500, pay
 ok(part.includes('जमा हो चुका: ₹300.00') && part.includes('अभी बाकी: ₹200.00'), 'part-paid credit bill shows paid + balance');
 const paid = w.saleBillMessage({ saleNo: 'S-13', date: 'd', grandTotal: 500, paymentMode: 'credit', balance: 0 });
 ok(paid.includes('पूरा भुगतान हो चुका') && !paid.includes('अभी बाकी'), 'settled credit bill does not ask for money');
+ok(!paid.includes('भुगतान: उधार'), 'settled credit bill is not called उधार');
+ok(!paid.includes('अग्रिम'), 'advance is mentioned only when it paid the bill');
+ok(w.saleBillMessage({ saleNo: 'S-14', date: 'd', grandTotal: 500, paymentMode: 'credit', balance: 0, fromAdvance: true }).includes('आपके अग्रिम से हो चुका है'), 'paid from advance says so');
 ok(!cash.includes('अभी बाकी'), 'cash bill never shows a balance');
 
 // ── member account ──
