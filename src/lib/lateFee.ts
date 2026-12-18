@@ -16,6 +16,7 @@
  * A payment made on a day counts that day as late; the next day is charged on the smaller balance.
  */
 import { allocBillId, allocMethod } from '@/lib/billUtils';
+import { isCountedVoucher } from '@/lib/countedVoucher';
 import { DEFAULT_DAY_COUNT, periodInterest, type DayCountBasis } from '@/lib/interestDayCount';
 import type { BillAllocation, LateFeeRule, LateFeeType } from '@/types';
 
@@ -87,11 +88,12 @@ export interface BillPayment { date: string; amount: number; }
 
 /** billId → its dated payments, from the same allocations getBillSettledMap sums. */
 export function billPaymentsMap(
-  vouchers: readonly { date: string; isDeleted?: boolean; billAllocations?: BillAllocation[] }[],
+  vouchers: readonly { date: string; isDeleted?: boolean; approvalStatus?: string; billAllocations?: BillAllocation[] }[],
 ): Record<string, BillPayment[]> {
   const map: Record<string, BillPayment[]> = {};
   for (const v of vouchers) {
-    if (v.isDeleted || !v.billAllocations) continue;
+    // Pending / rejected vouchers settle nothing — the rule getBillSettledMap uses.
+    if (!isCountedVoucher(v) || !v.billAllocations) continue;
     for (const a of v.billAllocations) {
       if (allocMethod(a) !== 'against') continue;
       const id = allocBillId(a);

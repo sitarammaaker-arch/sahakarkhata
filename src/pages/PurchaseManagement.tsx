@@ -8,6 +8,8 @@ import { MemberPicker } from '@/components/MemberPicker';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useConsumerData } from '@/contexts/ConsumerDataContext';
+import { getBillPaymentState, getPurchaseReturnedMap } from '@/lib/billUtils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,7 +76,8 @@ const paymentModeLabel: Record<PaymentMode, { hi: string; en: string }> = {
 const PurchaseManagement: React.FC = () => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
-  const { purchases, stockItems, suppliers, accounts, addPurchase, updatePurchase, deletePurchase, addStockItem, society, matchesActiveBranch } = useData();
+  const { purchases, stockItems, suppliers, accounts, addPurchase, updatePurchase, deletePurchase, addStockItem, society, matchesActiveBranch, vouchers } = useData();
+  const { purchaseReturns } = useConsumerData();
   const { toast } = useToast();
 
   // ── New Purchase form state ───────────────────────────────────────────────
@@ -454,6 +457,9 @@ const PurchaseManagement: React.FC = () => {
         taxAmount: purchase.taxAmount || 0,
         grandTotal: purchase.grandTotal || purchase.netAmount,
         paymentMode: purchase.paymentMode,
+        paymentStatus: purchase.paymentMode === 'credit'
+          ? getBillPaymentState({ id: purchase.id, date: purchase.date, total: purchase.grandTotal ?? purchase.netAmount ?? 0 }, vouchers, getPurchaseReturnedMap(purchaseReturns)[purchase.id] || 0)
+          : undefined,
         creditDays: purchase.creditDays,
         dueDate: purchase.dueDate,
         narration: purchase.narration,

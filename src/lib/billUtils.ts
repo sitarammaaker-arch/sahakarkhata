@@ -89,6 +89,66 @@ export function getBillStatus(sale: Sale, received: number, returned = 0): BillS
   return getBillStatusFor(sale.grandTotal ?? sale.netAmount ?? 0, received, returned);
 }
 
+/** One receipt / payment applied to a bill, as printed on it. */
+export interface BillPaymentRef {
+  voucherNo: string;
+  date: string;
+  amount: number;
+  /** The money came in (or went out) before the bill's own date. */
+  isAdvance: boolean;
+}
+
+export interface BillPaymentState {
+  kind: 'paid-advance' | 'paid' | 'partial' | 'unpaid';
+  balance: number;
+  /** Returns adjusted against the party's account. */
+  returned: number;
+  /** Oldest first. */
+  payments: BillPaymentRef[];
+}
+
+/** billId → the vouchers applied to it. Built once for a list, so a row does not walk every voucher. */
+export function getVouchersByBill(vouchers: Voucher[]): Map<string, Voucher[]> {
+  const map = new Map<string, Voucher[]>();
+  for (const v of vouchers) {
+    const ids = new Set((v.billAllocations ?? []).filter(a => allocMethod(a) === 'against').map(allocBillId));
+    for (const id of ids) {
+      if (!id) continue;
+      const list = map.get(id);
+      if (list) list.push(v); else map.set(id, [v]);
+    }
+  }
+  return map;
+}
+
+/**
+ * What a credit bill prints about its payment: the balance is getBillStatusFor's, from the same allocations
+ * Bills Outstanding reads (RULE 2), with the vouchers behind it. 'paid-advance' = settled in full, all of it
+ * with money dated before the bill.
+ */
+export function getBillPaymentState(
+  bill: { id: string; date: string; total: number },
+  vouchers: Voucher[],
+  returned = 0,
+): BillPaymentState {
+  const payments: BillPaymentRef[] = [];
+  for (const v of vouchers) {
+    if (!isCountedVoucher(v) || !v.billAllocations) continue;
+    let amount = 0;
+    for (const a of v.billAllocations) {
+      if (allocMethod(a) === 'against' && allocBillId(a) === bill.id) amount += a.amount || 0;
+    }
+    if (amount > 0) payments.push({ voucherNo: v.voucherNo, date: v.date, amount: +amount.toFixed(2), isAdvance: v.date < bill.date });
+  }
+  payments.sort((a, b) => a.date.localeCompare(b.date));
+  const settled = +payments.reduce((s, p) => s + p.amount, 0).toFixed(2);
+  const { status, balance } = getBillStatusFor(bill.total, settled, returned);
+  const kind: BillPaymentState['kind'] = status === 'paid'
+    ? (returned <= 0.01 && payments.length > 0 && payments.every(p => p.isAdvance) ? 'paid-advance' : 'paid')
+    : status;
+  return { kind, balance, returned: Math.max(returned, 0), payments };
+}
+
 export function isCreditBill(sale: Sale): boolean {
   return sale.paymentMode === 'credit';
 }

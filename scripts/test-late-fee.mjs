@@ -107,8 +107,10 @@ const map = billPaymentsMap([
   { date: '2026-04-27', isDeleted: true, billAllocations: [{ billId: 'A', amount: 999 }] },
   { date: '2026-04-28', billAllocations: [{ billId: 'A', amount: 7, method: 'advance' }] },
   { date: '2026-04-29' },
+  { date: '2026-04-30', approvalStatus: 'pending', billAllocations: [{ billId: 'A', amount: 11 }] },
+  { date: '2026-04-30', approvalStatus: 'rejected', billAllocations: [{ billId: 'A', amount: 12 }] },
 ]);
-eq(map.A.length, 1, 'deleted vouchers and advances do not count');
+eq(map.A.length, 1, 'deleted, pending and rejected vouchers and advances do not count');
 eq(map.A[0].date, '2026-04-26', 'payment keeps the voucher date');
 eq(map.B[0].amount, 5, 'legacy saleId allocations count');
 
