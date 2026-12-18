@@ -24,7 +24,7 @@ On 31 March the books are closed, the result is fixed, and the next year’s ope
 Journal the closing stock to a dedicated account (5150/3400) — so Trading/Balance Sheet share one value.
 
 ## 24.4 FY-Lock
-Society Setup → FY-Lock → the year is audit-locked. Then every mutation is blocked (RULE 6): "FY Locked — no changes."
+Society Setup → Financial Year tab → **Year-end** → **Lock FY** → the year is audit-locked. The button appears only after 31 March and asks you to confirm, because unlocking needs a different admin. Then every mutation is blocked (RULE 6): "FY Locked — no changes."
 
 > ⚠️ Make everything final before locking — after the lock, no changes.
 

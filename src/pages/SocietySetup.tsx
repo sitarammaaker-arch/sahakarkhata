@@ -37,6 +37,7 @@ import { accountCode } from '@/lib/accountCode';
 import { fyStartFromLabel, societyFyStart } from '@/lib/fyPeriod';
 import { fmtDate } from '@/lib/dateUtils';
 import { confirmAction } from '@/lib/confirmAction';
+import { reportStatus } from '@/lib/reports/reportStatus';
 
 const SocietySetup: React.FC = () => {
   const { t, language } = useLanguage();
@@ -48,6 +49,10 @@ const SocietySetup: React.FC = () => {
   const [periodLockInput, setPeriodLockInput] = useState(society.periodLockDate || '');
   // LIVE-09: the earliest live voucher date — a lock date before it blocks nothing.
   const earliestVoucherDate = useMemo(() => vouchers.reduce<string | null>((min, v) => (!v.isDeleted && v.date && (!min || v.date < min) ? v.date : min), null), [vouchers]);
+  // Is the lock stopping anything? Not when it is older than every voucher (LIVE-09) — or, with no voucher yet, than the year.
+  const periodLockEffective = !!society.periodLockDate && society.periodLockDate >= (earliestVoucherDate ?? societyFyStart(society) ?? '');
+  // The year-end steps are offered only after 31 March of the current year.
+  const { yearEnded, fyEnd } = reportStatus(society);
   // T-23: the board resolution that authorizes the FY close (only used when the tenant requires it).
   const [brRef, setBrRef] = useState('');
   const [brDate, setBrDate] = useState('');
@@ -239,7 +244,15 @@ const SocietySetup: React.FC = () => {
   // admin and approval by a different admin.
   // T-23: the close now goes through closeFinancialYear — which, when the tenant requires it,
   // demands a recorded board resolution. Flag off ⇒ it locks exactly as before.
-  const handleLockFY = () => {
+  const handleLockFY = async () => {
+    // One click used to lock the whole society, and only a SECOND admin can undo it — ask first, and say so.
+    if (!(await confirmAction({
+      title: language === 'hi' ? `वित्तीय वर्ष ${society.financialYear} लॉक करें?` : `Lock FY ${society.financialYear}?`,
+      description: language === 'hi'
+        ? 'लॉक के बाद समिति में कोई एंट्री या बदलाव नहीं होगा, जब तक नया वर्ष शुरू न करें। लॉक खोलने के लिए किसी दूसरे admin की मंज़ूरी चाहिए — समिति में एक ही admin है तो लॉक खुल नहीं पाएगा।'
+        : 'After locking, the society takes no entries or changes until you start the new year. Unlocking needs approval from a different admin — with only one admin, it cannot be unlocked.',
+      confirmLabel: language === 'hi' ? 'हाँ, लॉक करें' : 'Yes, lock',
+    }))) return;
     const locked = closeFinancialYear({
       attestation: society.fyCloseAuthorityRequired
         ? { kind: 'board_resolution', reference: brRef.trim(), date: brDate, authorizedBy: brBy.trim() }
@@ -897,130 +910,158 @@ const SocietySetup: React.FC = () => {
                 </Button>
               </div>
 
-              {/* FY Lock / Audit Lock */}
-              <div className={`mt-6 p-4 rounded-lg border-2 ${society.fyLocked ? 'border-destructive bg-destructive/5' : 'border-amber-300 bg-amber-50 dark:bg-amber-900/20'}`}>
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 font-semibold">
-                      {society.fyLocked ? <Lock className="h-4 w-4 text-destructive" /> : <Unlock className="h-4 w-4 text-amber-600" />}
-                      <span className={society.fyLocked ? 'text-destructive' : 'text-amber-800 dark:text-amber-300'}>
-                        {language === 'hi' ? 'ऑडिट लॉक' : 'Audit Lock'}
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {society.fyLocked
-                        ? (language === 'hi'
-                          ? `वित्तीय वर्ष ${society.financialYear} लॉक है। कोई नई एंट्री नहीं हो सकती। लॉक: ${society.fyLockedAt || ''}`
-                          : `FY ${society.financialYear} is locked. No new entries allowed. Locked on: ${society.fyLockedAt || ''}`)
-                        : (language === 'hi'
-                          ? 'लॉक करने के बाद इस वित्तीय वर्ष में कोई नई वाउचर एंट्री नहीं हो सकती।'
-                          : 'Locking prevents any new voucher entries for this financial year. Use after audit completion.')}
-                    </p>
-                    {/* T-23: the board resolution that authorized the close — the audit link (CL-7). */}
-                    {society.fyLocked && society.fyCloseAuthority && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {language === 'hi' ? 'प्राधिकार: ' : 'Authority: '}{society.fyCloseAuthority}
-                      </p>
-                    )}
-                    {/* T-23: this tenant requires a recorded board resolution to close the year. */}
-                    {!society.fyLocked && society.fyCloseAuthorityRequired && (
-                      <div className="mt-2">
-                        <p className="text-xs font-medium mb-1">{language === 'hi' ? 'बोर्ड संकल्प (आवश्यक)' : 'Board resolution (required)'}</p>
-                        <div className="flex flex-wrap gap-2">
-                          <Input value={brRef} onChange={(e) => setBrRef(e.target.value)} placeholder={language === 'hi' ? 'संकल्प क्रमांक' : 'Resolution no.'} className="h-8 w-44" />
-                          <Input type="date" value={brDate} onChange={(e) => setBrDate(e.target.value)} className="h-8 w-40" />
-                          <Input value={brBy} onChange={(e) => setBrBy(e.target.value)} placeholder={language === 'hi' ? 'अधिकृत निकाय' : 'Authorized by'} className="h-8 w-44" />
+              {/* Year-end steps: lock → roll over → close. Shown only once the year is over (a red lock button all year confused
+                  every society), or whenever the year IS locked — the lock and its unlock button must never be hidden. */}
+              <div className="mt-6" data-testid="year-end-section">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  {language === 'hi' ? 'साल समाप्ति' : 'Year-end'}
+                </div>
+                {!yearEnded && !society.fyLocked && (
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {language === 'hi'
+                      ? `अभी कुछ नहीं करना है।${fyEnd ? ` वर्ष लॉक करने और नया वर्ष शुरू करने के कदम ${fmtDate(fyEnd)} के बाद यहाँ दिखेंगे।` : ''}`
+                      : `Nothing to do now.${fyEnd ? ` The steps to lock the year and start the new one appear here after ${fmtDate(fyEnd)}.` : ''}`}
+                  </p>
+                )}
+                {(yearEnded || society.fyLocked) && (
+                  <div className={`mt-3 p-4 rounded-lg border-2 ${society.fyLocked ? 'border-destructive bg-destructive/5' : 'border-amber-300 bg-amber-50 dark:bg-amber-900/20'}`}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 font-semibold">
+                          {society.fyLocked ? <Lock className="h-4 w-4 text-destructive" /> : <Unlock className="h-4 w-4 text-amber-600" />}
+                          <span className={society.fyLocked ? 'text-destructive' : 'text-amber-800 dark:text-amber-300'}>
+                            {society.fyLocked
+                              ? (language === 'hi' ? 'वर्ष लॉक है (ऑडिट लॉक)' : 'Year locked (audit lock)')
+                              : (language === 'hi' ? 'कदम 1 — ऑडिट पूरा, वर्ष लॉक करें' : 'Step 1 — audit done, lock the year')}
+                          </span>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                    {!society.fyLocked ? (
-                      <Button
-                        variant="destructive" size="sm" className="gap-2" onClick={handleLockFY}
-                        disabled={!!society.fyCloseAuthorityRequired && !(brRef.trim() && brDate && brBy.trim())}
-                      >
-                        <Lock className="h-4 w-4" />{language === 'hi' ? 'FY लॉक करें' : 'Lock FY'}
-                      </Button>
-                    ) : (() => {
-                      const act = unlockAction({ locked: true, requestedBy: society.fyUnlockRequestedBy }, user?.email || '');
-                      if (act === 'request') return (
-                        <Button variant="outline" size="sm" className="gap-2" onClick={handleRequestUnlock}>
-                          <Unlock className="h-4 w-4" />{language === 'hi' ? 'अनलॉक अनुरोध करें' : 'Request unlock'}
-                        </Button>
-                      );
-                      if (act === 'awaiting') return (
-                        <div className="text-right space-y-1">
-                          <p className="text-xs text-amber-700 dark:text-amber-400 max-w-[220px]">
-                            {language === 'hi' ? 'आपने अनलॉक अनुरोध किया है — किसी दूसरे admin की मंज़ूरी बाकी है।' : 'You requested unlock — waiting for a different admin to approve.'}
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {society.fyLocked
+                            ? (language === 'hi'
+                              ? `वित्तीय वर्ष ${society.financialYear} लॉक है। कोई नई एंट्री नहीं हो सकती। लॉक: ${society.fyLockedAt || ''}`
+                              : `FY ${society.financialYear} is locked. No new entries allowed. Locked on: ${society.fyLockedAt || ''}`)
+                            : (language === 'hi'
+                              ? 'ऑडिट पूरा होने के बाद ही लॉक करें। लॉक रहते समिति में कोई एंट्री या बदलाव नहीं होगा — किसी भी तारीख़ का।'
+                              : 'Lock only after the audit is complete. While locked, the society takes no entries or changes of any date.')}
+                        </p>
+                        {/* T-23: the board resolution that authorized the close — the audit link (CL-7). */}
+                        {society.fyLocked && society.fyCloseAuthority && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {language === 'hi' ? 'प्राधिकार: ' : 'Authority: '}{society.fyCloseAuthority}
                           </p>
-                          <Button variant="ghost" size="sm" onClick={handleCancelUnlock}>{language === 'hi' ? 'अनुरोध रद्द करें' : 'Cancel request'}</Button>
-                        </div>
-                      );
-                      return (
-                        <div className="text-right space-y-1">
-                          <p className="text-xs text-muted-foreground max-w-[220px]">
-                            {language === 'hi' ? `अनलॉक अनुरोध: ${society.fyUnlockRequestedBy}` : `Unlock requested by ${society.fyUnlockRequestedBy}`}
-                          </p>
-                          <div className="flex gap-2 justify-end">
-                            <Button variant="ghost" size="sm" onClick={handleCancelUnlock}>{language === 'hi' ? 'रद्द' : 'Cancel'}</Button>
-                            <Button variant="outline" size="sm" className="gap-2" onClick={handleApproveUnlock}>
-                              <Unlock className="h-4 w-4" />{language === 'hi' ? 'अनलॉक मंज़ूर करें' : 'Approve unlock'}
-                            </Button>
+                        )}
+                        {/* T-23: this tenant requires a recorded board resolution to close the year. */}
+                        {!society.fyLocked && society.fyCloseAuthorityRequired && (
+                          <div className="mt-2">
+                            <p className="text-xs font-medium mb-1">{language === 'hi' ? 'बोर्ड संकल्प (आवश्यक)' : 'Board resolution (required)'}</p>
+                            <div className="flex flex-wrap gap-2">
+                              <Input value={brRef} onChange={(e) => setBrRef(e.target.value)} placeholder={language === 'hi' ? 'संकल्प क्रमांक' : 'Resolution no.'} className="h-8 w-44" />
+                              <Input type="date" value={brDate} onChange={(e) => setBrDate(e.target.value)} className="h-8 w-40" />
+                              <Input value={brBy} onChange={(e) => setBrBy(e.target.value)} placeholder={language === 'hi' ? 'अधिकृत निकाय' : 'Authorized by'} className="h-8 w-44" />
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </div>
-
-              {/* ECR-07: Period Lock (back-dating prevention) */}
-              <div className={`mt-6 p-4 rounded-lg border-2 ${society.periodLockDate ? 'border-destructive/60 bg-destructive/5' : 'border-muted bg-muted/30'}`}>
-                <div className="flex items-start justify-between gap-4 flex-wrap">
-                  <div className="min-w-[220px]">
-                    <div className="flex items-center gap-2 font-semibold">
-                      {society.periodLockDate ? <Lock className="h-4 w-4 text-destructive" /> : <Unlock className="h-4 w-4 text-muted-foreground" />}
-                      <span className={society.periodLockDate ? 'text-destructive' : 'text-muted-foreground'}>
-                        {language === 'hi' ? 'अवधि लॉक (बैक-डेटिंग रोक)' : 'Period Lock (back-dating)'}
-                      </span>
+                        )}
+                      </div>
+                      <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                        {!society.fyLocked ? (
+                          <Button
+                            variant="destructive" size="sm" className="gap-2" onClick={handleLockFY}
+                            disabled={!!society.fyCloseAuthorityRequired && !(brRef.trim() && brDate && brBy.trim())}
+                          >
+                            <Lock className="h-4 w-4" />{language === 'hi' ? 'FY लॉक करें' : 'Lock FY'}
+                          </Button>
+                        ) : (() => {
+                          const act = unlockAction({ locked: true, requestedBy: society.fyUnlockRequestedBy }, user?.email || '');
+                          if (act === 'request') return (
+                            <Button variant="outline" size="sm" className="gap-2" onClick={handleRequestUnlock}>
+                              <Unlock className="h-4 w-4" />{language === 'hi' ? 'अनलॉक अनुरोध करें' : 'Request unlock'}
+                            </Button>
+                          );
+                          if (act === 'awaiting') return (
+                            <div className="text-right space-y-1">
+                              <p className="text-xs text-amber-700 dark:text-amber-400 max-w-[220px]">
+                                {language === 'hi' ? 'आपने अनलॉक अनुरोध किया है — किसी दूसरे admin की मंज़ूरी बाकी है।' : 'You requested unlock — waiting for a different admin to approve.'}
+                              </p>
+                              <Button variant="ghost" size="sm" onClick={handleCancelUnlock}>{language === 'hi' ? 'अनुरोध रद्द करें' : 'Cancel request'}</Button>
+                            </div>
+                          );
+                          return (
+                            <div className="text-right space-y-1">
+                              <p className="text-xs text-muted-foreground max-w-[220px]">
+                                {language === 'hi' ? `अनलॉक अनुरोध: ${society.fyUnlockRequestedBy}` : `Unlock requested by ${society.fyUnlockRequestedBy}`}
+                              </p>
+                              <div className="flex gap-2 justify-end">
+                                <Button variant="ghost" size="sm" onClick={handleCancelUnlock}>{language === 'hi' ? 'रद्द' : 'Cancel'}</Button>
+                                <Button variant="outline" size="sm" className="gap-2" onClick={handleApproveUnlock}>
+                                  <Unlock className="h-4 w-4" />{language === 'hi' ? 'अनलॉक मंज़ूर करें' : 'Approve unlock'}
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </div>
                     </div>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {society.periodLockDate
-                        ? (language === 'hi'
-                          ? `${society.periodLockDate} तक की अवधि लॉक है — उस तारीख या उससे पहले की वाउचर add/edit नहीं हो सकती।`
-                          : `Period up to ${society.periodLockDate} is locked — vouchers dated on/before it cannot be added or edited.`)
-                        : (language === 'hi'
-                          ? 'किसी माह/अवधि के audit के बाद उस तारीख तक lock करें ताकि उसमें back-dated entry न हो सके।'
-                          : 'Lock everything up to a date (e.g. after a month is audited) so no back-dated entries can slip in.')}
-                    </p>
-                    {/* LIVE-09: a lock date older than every voucher (e.g. 2000-04-01) blocks nothing — say so instead of
-                        presenting it like a decision someone made about real entries. */}
-                    {society.periodLockDate && earliestVoucherDate && society.periodLockDate < earliestVoucherDate && (
-                      <p className="text-xs text-amber-700 mt-1">
-                        {language === 'hi'
-                          ? `ध्यान दें: यह तारीख आपके सबसे पहले वाउचर (${earliestVoucherDate}) से भी पहले की है — इस lock से अभी कोई entry नहीं रुकती। चाहें तो सही तारीख डालें या "अनलॉक" करें।`
-                          : `Note: this date is before your earliest voucher (${earliestVoucherDate}) — the lock does not stop any entry yet. Set the real date, or unlock.`}
-                      </p>
-                    )}
                   </div>
-                  <div className="flex items-end gap-2">
-                    <Input
-                      type="date"
-                      value={periodLockInput}
-                      onChange={e => setPeriodLockInput(e.target.value)}
-                      className="w-40 h-9"
-                    />
-                    <Button variant="destructive" size="sm" className="gap-2" onClick={handleSetPeriodLock} disabled={!periodLockInput}>
-                      <Lock className="h-4 w-4" />{language === 'hi' ? 'लॉक करें' : 'Lock'}
-                    </Button>
-                    {society.periodLockDate && (
-                      <Button variant="outline" size="sm" className="gap-2" onClick={handleClearPeriodLock}>
-                        <Unlock className="h-4 w-4" />{language === 'hi' ? 'हटाएं' : 'Clear'}
+                )}
+                {yearEnded && (
+                  <div className={`mt-3 p-4 rounded-lg border-2 ${society.fyLocked ? 'border-success/40 bg-success/5' : 'border-muted bg-muted/30'}`}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 font-semibold">
+                          <FastForward className={`h-4 w-4 ${society.fyLocked ? 'text-success' : 'text-muted-foreground'}`} />
+                          <span className={society.fyLocked ? 'text-success' : 'text-muted-foreground'}>
+                            {language === 'hi' ? 'कदम 2 — नए वित्त वर्ष में जाएं' : 'Step 2 — Roll Over to New Financial Year'}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {society.fyLocked
+                            ? (language === 'hi'
+                              ? `वित्त वर्ष ${society.financialYear} लॉक है। सभी शेष राशियां सहेज कर ${society.financialYear.split('-')[0] ? `${parseInt(society.financialYear.split('-')[0]) + 1}-${String(parseInt(society.financialYear.split('-')[1]) + 1).slice(-2)}` : '?'} प्रारंभ करें।`
+                              : `FY ${society.financialYear} is locked and ready for rollover. Closing balances will be saved as previous year data.`)
+                            : (language === 'hi'
+                              ? 'नए वित्त वर्ष में जाने के लिए पहले FY को ऑडिट लॉक करें।'
+                              : 'Lock the FY (after audit) before rolling over to the next financial year.')}
+                        </p>
+                        {society.fyLocked && (
+                          <div className="mt-2 space-y-1">
+                            {[
+                              language === 'hi' ? `BS शेष → पिछले वर्ष की शेष राशि (${society.financialYear})` : `BS closing balances saved as previous year (${society.financialYear})`,
+                              language === 'hi' ? 'आय-व्यय खाता डेटा → तुलना हेतु सहेजा जाएगा' : 'I&E data saved for year-on-year comparison',
+                              language === 'hi' ? 'रसीद-भुगतान डेटा → तुलना हेतु सहेजा जाएगा' : 'R&P data saved for comparison column',
+                              language === 'hi' ? 'FY लॉक हटेगा — नई एंट्रियां संभव होंगी' : 'FY lock cleared — new entries allowed in new year',
+                            ].map((item, i) => (
+                              <div key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <CheckCircle2 className="h-3 w-3 text-success shrink-0" />
+                                {item}
+                              </div>
+                            ))}
+                            {unAppropriatedSurplus > 1 && (
+                              <div className="flex items-start gap-1.5 text-xs text-amber-700 mt-1">
+                                <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+                                {language === 'hi'
+                                  ? `₹${unAppropriatedSurplus.toLocaleString('en-IN')} सरप्लस अभी आवंटित नहीं — पहले "फंड आवंटन" में पोस्ट करें।`
+                                  : `Rs. ${unAppropriatedSurplus.toLocaleString('en-IN')} surplus not yet appropriated — post it in "Fund Appropriation" first.`}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        className="gap-2 flex-shrink-0"
+                        disabled={!society.fyLocked}
+                        onClick={() => setRolloverOpen(true)}
+                      >
+                        <FastForward className="h-4 w-4" />
+                        {language === 'hi' ? 'रोलओवर करें' : 'Roll Over'}
                       </Button>
-                    )}
+                    </div>
                   </div>
-                </div>
+                )}
+                {/* Step 3: lists only a year already rolled over ('closing'), so it needs no date check of its own. */}
+                <YearCloseCard />
               </div>
 
               {/* ECR-11: Approval rules (maker-checker matrix) */}
@@ -1129,62 +1170,64 @@ const SocietySetup: React.FC = () => {
                 </div>
               </div>
 
-              {/* P5-1: New FY Rollover Wizard */}
-              <div className={`mt-6 p-4 rounded-lg border-2 ${society.fyLocked ? 'border-success/40 bg-success/5' : 'border-muted bg-muted/30'}`}>
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 font-semibold">
-                      <FastForward className={`h-4 w-4 ${society.fyLocked ? 'text-success' : 'text-muted-foreground'}`} />
-                      <span className={society.fyLocked ? 'text-success' : 'text-muted-foreground'}>
-                        {language === 'hi' ? 'नए वित्त वर्ष में जाएं' : 'Roll Over to New Financial Year'}
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {society.fyLocked
-                        ? (language === 'hi'
-                          ? `वित्त वर्ष ${society.financialYear} लॉक है। सभी शेष राशियां सहेज कर ${society.financialYear.split('-')[0] ? `${parseInt(society.financialYear.split('-')[0]) + 1}-${String(parseInt(society.financialYear.split('-')[1]) + 1).slice(-2)}` : '?'} प्रारंभ करें।`
-                          : `FY ${society.financialYear} is locked and ready for rollover. Closing balances will be saved as previous year data.`)
-                        : (language === 'hi'
-                          ? 'नए वित्त वर्ष में जाने के लिए पहले FY को ऑडिट लॉक करें।'
-                          : 'Lock the FY (after audit) before rolling over to the next financial year.')}
-                    </p>
-                    {society.fyLocked && (
-                      <div className="mt-2 space-y-1">
-                        {[
-                          language === 'hi' ? `BS शेष → पिछले वर्ष की शेष राशि (${society.financialYear})` : `BS closing balances saved as previous year (${society.financialYear})`,
-                          language === 'hi' ? 'आय-व्यय खाता डेटा → तुलना हेतु सहेजा जाएगा' : 'I&E data saved for year-on-year comparison',
-                          language === 'hi' ? 'रसीद-भुगतान डेटा → तुलना हेतु सहेजा जाएगा' : 'R&P data saved for comparison column',
-                          language === 'hi' ? 'FY लॉक हटेगा — नई एंट्रियां संभव होंगी' : 'FY lock cleared — new entries allowed in new year',
-                        ].map((item, i) => (
-                          <div key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <CheckCircle2 className="h-3 w-3 text-success shrink-0" />
-                            {item}
-                          </div>
-                        ))}
-                        {unAppropriatedSurplus > 1 && (
-                          <div className="flex items-start gap-1.5 text-xs text-amber-700 mt-1">
-                            <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
-                            {language === 'hi'
-                              ? `₹${unAppropriatedSurplus.toLocaleString('en-IN')} सरप्लस अभी आवंटित नहीं — पहले "फंड आवंटन" में पोस्ट करें।`
-                              : `Rs. ${unAppropriatedSurplus.toLocaleString('en-IN')} surplus not yet appropriated — post it in "Fund Appropriation" first.`}
-                          </div>
-                        )}
+              {/* Advanced: the optional back-dating lock. Closed by default; an active lock is named on the closed line. */}
+              <details className="mt-6 rounded-lg border p-4" data-testid="setup-advanced">
+                <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
+                  {language === 'hi' ? 'Advanced — वैकल्पिक सेटिंग' : 'Advanced — optional settings'}
+                  {periodLockEffective && (
+                    <span className="ml-2 text-destructive">
+                      {language === 'hi' ? `(${fmtDate(society.periodLockDate!)} तक की अवधि लॉक है)` : `(period locked up to ${fmtDate(society.periodLockDate!)})`}
+                    </span>
+                  )}
+                </summary>
+                {/* ECR-07: Period Lock (back-dating prevention) */}
+                <div className={`mt-6 p-4 rounded-lg border-2 ${society.periodLockDate ? 'border-destructive/60 bg-destructive/5' : 'border-muted bg-muted/30'}`}>
+                  <div className="flex items-start justify-between gap-4 flex-wrap">
+                    <div className="min-w-[220px]">
+                      <div className="flex items-center gap-2 font-semibold">
+                        {society.periodLockDate ? <Lock className="h-4 w-4 text-destructive" /> : <Unlock className="h-4 w-4 text-muted-foreground" />}
+                        <span className={society.periodLockDate ? 'text-destructive' : 'text-muted-foreground'}>
+                          {language === 'hi' ? 'अवधि लॉक (बैक-डेटिंग रोक)' : 'Period Lock (back-dating)'}
+                        </span>
                       </div>
-                    )}
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {society.periodLockDate
+                          ? (language === 'hi'
+                            ? `${society.periodLockDate} तक की अवधि लॉक है — उस तारीख या उससे पहले की वाउचर add/edit नहीं हो सकती।`
+                            : `Period up to ${society.periodLockDate} is locked — vouchers dated on/before it cannot be added or edited.`)
+                          : (language === 'hi'
+                            ? 'किसी माह/अवधि के audit के बाद उस तारीख तक lock करें ताकि उसमें back-dated entry न हो सके।'
+                            : 'Lock everything up to a date (e.g. after a month is audited) so no back-dated entries can slip in.')}
+                      </p>
+                      {/* LIVE-09: a lock date older than every voucher (e.g. 2000-04-01) blocks nothing — say so instead of
+                          presenting it like a decision someone made about real entries. */}
+                      {society.periodLockDate && earliestVoucherDate && society.periodLockDate < earliestVoucherDate && (
+                        <p className="text-xs text-amber-700 mt-1">
+                          {language === 'hi'
+                            ? `ध्यान दें: यह तारीख आपके सबसे पहले वाउचर (${earliestVoucherDate}) से भी पहले की है — इस lock से अभी कोई entry नहीं रुकती। चाहें तो सही तारीख डालें या "अनलॉक" करें।`
+                            : `Note: this date is before your earliest voucher (${earliestVoucherDate}) — the lock does not stop any entry yet. Set the real date, or unlock.`}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-end gap-2">
+                      <Input
+                        type="date"
+                        value={periodLockInput}
+                        onChange={e => setPeriodLockInput(e.target.value)}
+                        className="w-40 h-9"
+                      />
+                      <Button variant="destructive" size="sm" className="gap-2" onClick={handleSetPeriodLock} disabled={!periodLockInput}>
+                        <Lock className="h-4 w-4" />{language === 'hi' ? 'लॉक करें' : 'Lock'}
+                      </Button>
+                      {society.periodLockDate && (
+                        <Button variant="outline" size="sm" className="gap-2" onClick={handleClearPeriodLock}>
+                          <Unlock className="h-4 w-4" />{language === 'hi' ? 'हटाएं' : 'Clear'}
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="gap-2 flex-shrink-0"
-                    disabled={!society.fyLocked}
-                    onClick={() => setRolloverOpen(true)}
-                  >
-                    <FastForward className="h-4 w-4" />
-                    {language === 'hi' ? 'रोलओवर करें' : 'Roll Over'}
-                  </Button>
                 </div>
-              </div>
-              <YearCloseCard />
+              </details>
               <NotificationChannelsCard />
             </CardContent>
           </Card>
