@@ -151,3 +151,13 @@ export function refundOfAdvance(vouchers: readonly Voucher[], voucherId: string)
 export function isBillWiseVoucher(v: Pick<Voucher, 'refType' | 'billAllocations'>): boolean {
   return (v.refType === 'bill-receipt' || v.refType === 'bill-payment' || v.refType === ADVANCE_REFUND_REF) && !!v.billAllocations?.length;
 }
+
+export interface BillAdvanceOffer { left: number; amount: number; error: 'bill' | 'advance' | null }
+
+/** The advance offered on a new bill: what is available, and how much to use — the suggestion until the user types. */
+export function offerAdvance(advances: readonly OpenAdvance[], billTotal: number, text: string | null): BillAdvanceOffer {
+  const left = advances.reduce((s, a) => s + paise(a.left), 0);
+  const total = Math.max(0, paise(billTotal));
+  const amount = text === null ? Math.min(left, total) : Math.max(0, paise(parseFloat(text)));
+  return { left: left / 100, amount: amount / 100, error: amount > left ? 'advance' : amount > total ? 'bill' : null };
+}

@@ -356,7 +356,8 @@ interface DataContextType {
 
   // Sales
   sales: Sale[];
-  addSale: (data: Omit<Sale, 'id' | 'saleNo' | 'createdAt'>) => Sale;
+  /** opts.onSaved fires once the sale is in the cloud, with its official number. */
+  addSale: (data: Omit<Sale, 'id' | 'saleNo' | 'createdAt'>, opts?: { onSaved?: (saved: { id: string; docNo: string }) => void }) => Sale;
   updateSale: (id: string, data: Omit<Sale, 'id' | 'saleNo' | 'createdAt'>) => Sale | null;
   deleteSale: (id: string) => boolean;
   addBillReceipt: (data: { customerId: string; date: string; paymentMode: 'cash' | 'bank'; bankAccountId?: string; allocations: { saleId: string; amount: number }[]; advance?: number; onAccount?: number; narration?: string }) => Voucher | null;
@@ -364,7 +365,7 @@ interface DataContextType {
 
   // Purchases
   purchases: Purchase[];
-  addPurchase: (data: Omit<Purchase, 'id' | 'purchaseNo' | 'createdAt'>) => Purchase;
+  addPurchase: (data: Omit<Purchase, 'id' | 'purchaseNo' | 'createdAt'>, opts?: { onSaved?: (saved: { id: string; docNo: string }) => void }) => Purchase;
   updatePurchase: (id: string, data: Omit<Purchase, 'id' | 'purchaseNo' | 'createdAt'>) => Purchase | null;
   deletePurchase: (id: string) => boolean;
 
@@ -1669,7 +1670,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // optimistic change is undone with a destructive toast (RULE 1).
   const postStockDocument = (args: {
     kind: 'sale' | 'purchase'; doc: Sale | Purchase; voucher: Voucher; event: LedgerEvent; movements: StockMovement[];
-    rollbackVoucher: () => void; undoLocal: () => void;
+    rollbackVoucher: () => void; undoLocal: () => void; onSaved?: (saved: { id: string; docNo: string }) => void;
   }) => {
     const { kind, doc, voucher, event, movements } = args;
     const docNoKey = kind === 'sale' ? 'saleNo' : 'purchaseNo';
@@ -1702,6 +1703,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (evs.length) ledgerEventsRef.current = [...ledgerEventsRef.current.filter(e => e.eventId !== event.eventId), ...evs];
       // The success toast carries the OFFICIAL number (the page no longer toasts the provisional one).
       toastRef.current({ title: tr(`✅ ${label} सहेजी गई: ${docNo}`, `✅ ${label} saved: ${docNo}`), description: kind === 'sale' ? `Sale saved: ${docNo}` : `Purchase saved: ${docNo}` });
+      args.onSaved?.({ id: doc.id, docNo });
     }, (e: unknown) => fail(`Network error — ${e instanceof Error ? e.message : String(e)}`));
   };
 
@@ -7689,7 +7691,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [godowns]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Sales ──────────────────────────────────────────────────────────────────
-  const addSale = useCallback((data: Omit<Sale, 'id' | 'saleNo' | 'createdAt'>): Sale => {
+  const addSale = useCallback((data: Omit<Sale, 'id' | 'saleNo' | 'createdAt'>, opts?: { onSaved?: (saved: { id: string; docNo: string }) => void }): Sale => {
     if (guardFYLocked()) return { ...data, id: '' } as unknown as Sale;
     // RM-01: refuse up front for the reasons addVoucher would — no load-time repair re-creates the voucher later.
     if (guardVoucherPostable(data.date)) return { ...data, id: '' } as unknown as Sale;
@@ -7793,7 +7795,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const mvIds = new Set(saleMovements.map(m => m.id));
     postStockDocument({
-      kind: 'sale', doc: sale, voucher: server.v, event: server.ev, movements: saleMovements, rollbackVoucher: server.rollback,
+      kind: 'sale', doc: sale, voucher: server.v, event: server.ev, movements: saleMovements, rollbackVoucher: server.rollback, onSaved: opts?.onSaved,
       undoLocal: () => {
         salesRef.current = salesRef.current.filter(s => s.id !== sale.id);
         setSalesState(prev => prev.filter(s => s.id !== sale.id));
@@ -7980,7 +7982,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [society.fyLocked, customers, accounts, addVoucher, stockItems]);
 
   // ── Purchases ──────────────────────────────────────────────────────────────
-  const addPurchase = useCallback((data: Omit<Purchase, 'id' | 'purchaseNo' | 'createdAt'>): Purchase => {
+  const addPurchase = useCallback((data: Omit<Purchase, 'id' | 'purchaseNo' | 'createdAt'>, opts?: { onSaved?: (saved: { id: string; docNo: string }) => void }): Purchase => {
     if (guardFYLocked()) return { ...data, id: '' } as unknown as Purchase;
     // RM-01: refuse up front for the reasons addVoucher would — no load-time repair re-creates the voucher later.
     if (guardVoucherPostable(data.date)) return { ...data, id: '' } as unknown as Purchase;
@@ -8104,7 +8106,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const mvIds = new Set(purMovements.map(m => m.id));
     postStockDocument({
-      kind: 'purchase', doc: purchase, voucher: server.v, event: server.ev, movements: purMovements, rollbackVoucher: server.rollback,
+      kind: 'purchase', doc: purchase, voucher: server.v, event: server.ev, movements: purMovements, rollbackVoucher: server.rollback, onSaved: opts?.onSaved,
       undoLocal: () => {
         purchasesRef.current = purchasesRef.current.filter(p => p.id !== purchase.id);
         setPurchasesState(prev => prev.filter(p => p.id !== purchase.id));

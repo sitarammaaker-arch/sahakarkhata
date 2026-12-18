@@ -62,6 +62,15 @@ eq(L.refundOfAdvance([R, refund()], 'R')?.voucherNo, 'PV/9', 'the refund that bl
   eq(L.drawFromAdvances(open, [{ key: 'x', amount: 150.11 }]), null, 'more than the advances: refused');
 }
 
+{
+  const open = [{ voucher: { id: 'A' }, left: 100000 }, { voucher: { id: 'B' }, left: 34000 }];
+  const o = (total, text) => { const r = L.offerAdvance(open, total, text); return `${r.left}/${r.amount}/${r.error}`; };
+  eq(o(26800, null), '134000/26800/null', 'new bill: the whole bill is suggested when the advance covers it');
+  eq(o(200000, null), '134000/134000/null', 'new bill: the whole advance is suggested when it does not');
+  eq(o(26800, '10000'), '134000/10000/null', 'the user may use less'); eq(o(26800, '0'), '134000/0/null', 'or none'); eq(o(26800, ''), '134000/0/null', 'an empty box is none');
+  eq(o(26800, '26801'), '134000/26801/bill', 'more than the bill is refused'); eq(o(200000, '134001'), '134000/134001/advance', 'more than the advance is refused');
+}
+
 // ── 2. the real providers ──
 const { mountDataProvider } = await import('./lib/provider-harness.mjs');
 const quiet = [console.error, console.warn]; console.error = () => {}; console.warn = () => {};
@@ -124,6 +133,28 @@ const seed = {
     ok(!h.ctx().cancelVoucher('R', 'test', 'T'), 'the advance cannot be cancelled while its refund stands');
   }
 }
+{
+  // A bill made with its advance: the bill first, then the adjustment — never the other way, and never on a refusal.
+  const h = await mountDataProvider({ domains: true, seed: { ...seed, sales: [], purchases: [],
+    accounts: [...seed.accounts, acc('4105', 'Feed sales', 'income'), acc('5114', 'Feed purchase', 'expense')],
+    stock_items: [{ id: 'I', name: 'Pellet', unit: 'BAG', openingStock: 500, currentStock: 500, purchaseRate: 1350, saleRate: 1340, isActive: true, salesAccountId: '4105', purchaseAccountId: '5114', society_id: soc }] } });
+  const item = (qty, rate) => ({ itemId: 'I', itemName: 'Pellet', unit: 'BAG', qty, rate, amount: qty * rate });
+  const bill = (extra) => ({ date: '2026-12-08', discount: 0, cgstPct: 0, sgstPct: 0, igstPct: 0, cgstAmount: 0, sgstAmount: 0, igstAmount: 0, taxAmount: 0, paymentMode: 'credit', narration: '', createdBy: 'T', ...extra });
+  const cases = [
+    ['addSale', () => bill({ customerId: 'C', customerName: 'Gaushala', items: [item(20, 1340)], totalAmount: 26800, netAmount: 26800, grandTotal: 26800 })],
+    ['addPurchase', () => bill({ supplierId: 'S', supplierName: 'Feed plant', items: [item(20, 1350)], totalAmount: 27000, discount: 2295, netAmount: 24705, grandTotal: 24705, tdsPct: 0, tdsAmount: 0 })],
+  ];
+  for (const [fn, data] of cases) {
+    let saved = [], doc;
+    h.respond((q) => q.table === 'rpc:post_stock_document' ? { data: null, error: { message: 'post_voucher:period_locked' } } : undefined);
+    await h.act(async () => { doc = h.ctx()[fn](data(), { onSaved: (x) => saved.push(x) }); }); await h.settle();
+    ok(doc.id && h.calls.some(q => q.table === 'rpc:post_stock_document'), `${fn}: the bill was sent`);
+    eq(saved.length, 0, `${fn}: refused by the server, so the advance is not touched`);
+    h.respond((q) => q.table === 'rpc:post_stock_document' ? { data: { docNo: 'X/77', events: [] }, error: null } : undefined);
+    await h.act(async () => { doc = h.ctx()[fn](data(), { onSaved: (x) => saved.push(x) }); eq(saved.length, 0, `${fn}: not before the server answers`); }); await h.settle();
+    eq(JSON.stringify(saved), JSON.stringify([{ id: doc.id, docNo: 'X/77' }]), `${fn}: told once, with the official number`);
+  }
+}
 [console.error, console.warn] = quiet;
 
 // ── 3. the migration and the wiring ──
@@ -138,6 +169,11 @@ for (const f of ['src/pages/SaleRegister.tsx', 'src/pages/PurchaseRegister.tsx',
   const t = read(f);
   ok(/billVouchers/.test(t) && !/vouchers[^}]*\} = useData\(\)/.test(t), `${f}: balances come from billVouchers, never the raw vouchers`);
 }
+
+for (const [f, fn] of [['src/pages/SaleManagement.tsx', 'addSale'], ['src/pages/PurchaseManagement.tsx', 'addPurchase']]) {
+  ok(new RegExp(`${fn}\\(payload, fromAdvance > 0 \\? \\{\\s*onSaved: async`).test(read(f)), `${f}: the advance is applied only from onSaved`);
+}
+ok(/if \(advanceLeft > 0 && allocations\.length > 0 && !\(await confirmAction\(/.test(read('src/components/BillWiseSettlement.tsx')), 'new money against a bill asks first when an advance is waiting');
 
 console.log(`advances: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

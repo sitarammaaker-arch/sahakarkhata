@@ -43,6 +43,8 @@ import { useToast } from '@/hooks/use-toast';
 import { WhatsAppShareButton } from '@/components/WhatsAppShareButton';
 import { saleBillMessage } from '@/lib/whatsappShare';
 import { useConsumerData } from '@/contexts/ConsumerDataContext';
+import AdvanceOnBill from '@/components/AdvanceOnBill';
+import { getOpenAdvances, offerAdvance } from '@/lib/advances';
 import { getBillPaymentState, getBillReceivedMap, getBillStatus, getSaleReturnedMap, getVouchersByBill } from '@/lib/billUtils';
 import type { SaleItem, PaymentMode } from '@/types';
 import { useOpenOnNew } from '@/hooks/useOpenOnNew';
@@ -84,6 +86,7 @@ const SaleManagement: React.FC = () => {
   // caused the "sale shows 120 but stock report shows 0" bug.
   const stockMap = useMemo(() => computeStockMap(stockItems, reconciledStockMovements), [stockItems, reconciledStockMovements]);
   const { toast } = useToast();
+  const { salesReturns, billVouchers, applyAdvance } = useConsumerData();
 
   // ── New Sale form state ───────────────────────────────────────────────────
   const [saleDate, setSaleDate] = useState(TODAY);
@@ -154,6 +157,14 @@ const SaleManagement: React.FC = () => {
   const wantedRoundOff = !roundOffOn ? 0 : roundOffManual.trim() !== '' ? Number(roundOffManual) || 0 : autoRoundOff(preRound.totalBeforeRoundOff);
   const { netAmount, cgstAmount, sgstAmount, igstAmount, taxAmount, grandTotal, roundOff } =
     computeInvoiceTotals({ items, discount, cgstPct, sgstPct, igstPct, roundOff: wantedRoundOff });
+  // An advance this party holds, offered on a NEW bill (an existing one is settled from Vouchers → अग्रिम बिल में लगाएँ).
+  const [advanceText, setAdvanceText] = useState<string | null>(null);
+  useEffect(() => setAdvanceText(null), [customerId]);
+  const advanceOffer = useMemo(
+    () => (customerId && !editingId && !memberId ? offerAdvance(getOpenAdvances(billVouchers, 'sale', customerId), grandTotal, advanceText) : null),
+    [billVouchers, customerId, editingId, memberId, grandTotal, advanceText],
+  );
+  const payFromAdvance = paymentMode === 'credit' && !!advanceOffer && advanceOffer.left > 0;
   // Income-tax Act 2025 s.186 (ex-269ST): ₹2 lakh+ in cash from one person in a day / one bill is barred.
   // WARN only (never block) — lib/rules/cashReceiptLimit carries the dated, sourced rule.
   const cashWarning = paymentMode === 'cash'
@@ -208,6 +219,7 @@ const SaleManagement: React.FC = () => {
     setPaymentMode('cash');
     setBankAccountId('');
     setNarration('');
+    setAdvanceText(null);
     setEditingId(null);
   };
 
@@ -243,6 +255,10 @@ const SaleManagement: React.FC = () => {
         title: language === 'hi' ? 'कृपया ग्राहक चुनें' : 'Please select a customer',
         variant: 'destructive',
       });
+      return;
+    }
+    if (payFromAdvance && advanceOffer?.error) {
+      toast({ title: language === 'hi' ? 'अग्रिम की रकम ठीक करें' : 'Correct the advance amount', description: advanceOffer.error === 'bill' ? (language === 'hi' ? 'रकम बिल से ज़्यादा है।' : 'It is more than the bill.') : (language === 'hi' ? 'रकम उपलब्ध अग्रिम से ज़्यादा है।' : 'It is more than the advance available.'), variant: 'destructive' });
       return;
     }
     const validItems = items.filter(i => i.itemId && i.qty > 0 && i.rate >= 0);
@@ -341,7 +357,17 @@ const SaleManagement: React.FC = () => {
           setActiveTab('sale-list');
         }
       } else {
-        const newSale = addSale(payload);
+        // The bill first; the advance only once the bill is in the cloud. If that is refused the bill stays, unpaid.
+        const fromAdvance = payFromAdvance && advanceOffer ? advanceOffer.amount : 0;
+        const newSale = addSale(payload, fromAdvance > 0 ? {
+          onSaved: async ({ id, docNo }) => {
+            const done = await applyAdvance({
+              side: 'sale', partyId: customerId, bills: [{ billId: id, amount: fromAdvance }],
+              failTitle: language === 'hi' ? `बिल ${docNo} सहेजा गया, पर अग्रिम नहीं लगा` : `Bill ${docNo} is saved, but the advance was not applied`,
+            });
+            if (done) toast({ title: language === 'hi' ? `✅ बिल ${docNo} सहेजा गया` : `✅ Bill ${docNo} saved`, description: language === 'hi' ? `₹${fromAdvance.toLocaleString('en-IN')} अग्रिम से लगा।` : `₹${fromAdvance.toLocaleString('en-IN')} paid from the advance.` });
+          },
+        } : undefined);
         setSavedSaleNo(newSale.saleNo);
         setSavedSaleId(newSale.id || null);
         // Posting service: the server issues the number after this returns — DataContext toasts it then.
@@ -368,7 +394,6 @@ const SaleManagement: React.FC = () => {
 
   // ── Download Invoice PDF ──────────────────────────────────────────────────
   // Bill-wise receipts applied per sale — the same map Bills Outstanding reads (RULE 2).
-  const { salesReturns, billVouchers } = useConsumerData();
   const billSettled = useMemo(() => getBillReceivedMap(billVouchers), [billVouchers]);
   const billReturned = useMemo(() => getSaleReturnedMap(salesReturns), [salesReturns]);
 
@@ -882,6 +907,10 @@ const SaleManagement: React.FC = () => {
                   <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2">
                     ⚠️ {cashReceiptWarningText(cashWarning, language === 'hi')}
                   </p>
+                )}
+                {advanceOffer && (
+                  <AdvanceOnBill side="sale" offer={advanceOffer} billTotal={grandTotal} credit={paymentMode === 'credit'} text={advanceText} onText={setAdvanceText}
+                    onUseCredit={() => { setPaymentMode('credit'); setAdvanceText(null); }} hi={language === 'hi'} />
                 )}
                 {paymentMode === 'credit' && (
                   <CreditTermsField value={creditDays} billDate={saleDate} hi={language === 'hi'} onChange={v => { creditDaysTouched.current = true; setCreditDays(v); }} />

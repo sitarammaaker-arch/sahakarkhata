@@ -24,15 +24,15 @@ import { fmtDate, todayStr } from '@/lib/dateUtils';
 const money = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (s: string | undefined) => Math.round((parseFloat(s ?? '') || 0) * 100) / 100;
 
-const AdvanceAdjust: React.FC = () => {
+const AdvanceAdjust: React.FC<{ initial?: { side: BillSide; partyId: string } }> = ({ initial }) => {
   const { customers, suppliers, sales, purchases, society } = useData();
   const { billVouchers, salesReturns, purchaseReturns, advanceAdjustments, applyAdvance, removeAdvanceAdjustment, refundAdvance } = useConsumerData();
   const { language } = useLanguage();
   const hi = language === 'hi';
   const { toast } = useToast();
 
-  const [side, setSide] = useState<BillSide>('sale');
-  const [partyId, setPartyId] = useState('');
+  const [side, setSide] = useState<BillSide>(initial?.side ?? 'sale');
+  const [partyId, setPartyId] = useState(initial?.partyId ?? '');
   const [alloc, setAlloc] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState('');
