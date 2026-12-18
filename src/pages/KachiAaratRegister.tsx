@@ -7,6 +7,7 @@
  * (commission agent) for a farmer in the mandi. Dami (commission) is
  * recorded BEFORE farmer rebate so it rolls up correctly into P8/P9.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -31,7 +32,7 @@ import { damiLedgerId, reconcileDami } from '@/lib/marketing/kachiAarat';
 import { confirmAction } from '@/lib/confirmAction';
 
 const EMPTY_FORM = {
-  date: new Date().toISOString().split('T')[0],
+  date: todayStr(),
   fyStartDate: '',
   crop: 'mustardSeed' as KachiAaratCrop,
   partyName: '',
@@ -65,7 +66,7 @@ const KachiAaratRegister: React.FC = () => {
   // at the data layer).
   const canEdit = can('update');
 
-  const defaultFy = societyFyStart(society) ?? fyStartOf(new Date().toISOString().split('T')[0]);
+  const defaultFy = societyFyStart(society) ?? fyStartOf(todayStr());
   const [fyFilter, setFyFilter] = useState<string>(defaultFy);
   const [cropFilter, setCropFilter] = useState<'all' | KachiAaratCrop>('all');
   const [search, setSearch] = useState('');
@@ -94,7 +95,7 @@ const KachiAaratRegister: React.FC = () => {
     return { business, dami, count: filtered.length };
   }, [filtered]);
 
-  const resetForm = () => setForm({ ...EMPTY_FORM, fyStartDate: fyFilter || defaultFy, date: new Date().toISOString().split('T')[0] });
+  const resetForm = () => setForm({ ...EMPTY_FORM, fyStartDate: fyFilter || defaultFy, date: todayStr() });
 
   const openAdd = () => {
     resetForm(); setEditId(null); setIsAddOpen(true);

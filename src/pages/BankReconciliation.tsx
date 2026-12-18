@@ -19,7 +19,7 @@ import * as storage from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { fetchAllPaged } from '@/lib/supabasePaging';
 import { useToast } from '@/hooks/use-toast';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr, parseIndianDate } from '@/lib/dateUtils';
 import { getVoucherLines } from '@/lib/voucherUtils';
 import { isClearedAsOf } from '@/lib/reports/bankClearing';
 import { isCountedVoucher } from '@/lib/countedVoucher';
@@ -33,22 +33,26 @@ import { reportError } from '@/lib/errorReporting';
 // ── CSV/Excel Import helpers ──────────────────────────────────────────────────
 interface CsvRow { date: string; description: string; debit: number; credit: number; balance: number }
 
-function normalizeBankRows(rows: any[]): CsvRow[] {
-  return rows.map(row => {
+/** `unread` = lines carrying money whose date could not be read; they are reported, never dropped silently. */
+interface BankRows { rows: CsvRow[]; unread: number }
+
+function normalizeBankRows(raw: any[]): BankRows {
+  let unread = 0;
+  const rows = raw.map(row => {
     // Support both array and object rows (xlsx can return either)
     const cols = Array.isArray(row) ? row : Object.values(row);
     const [dateRaw, description = '', debitRaw = 0, creditRaw = 0, balRaw = 0] = cols;
-    const dateParsed = new Date(dateRaw);
-    if (isNaN(dateParsed.getTime())) return null;
-    const date = dateParsed.toISOString().split('T')[0];
     const debit = parseFloat(String(debitRaw).replace(/,/g, '')) || 0;
     const credit = parseFloat(String(creditRaw).replace(/,/g, '')) || 0;
     const balance = parseFloat(String(balRaw).replace(/,/g, '')) || 0;
+    const date = parseIndianDate(dateRaw);
+    if (!date) { if (String(dateRaw ?? '').trim() && (debit || credit)) unread++; return null; }
     return { date, description: String(description), debit, credit, balance };
   }).filter(Boolean) as CsvRow[];
+  return { rows, unread };
 }
 
-function parseBankCsv(text: string): CsvRow[] {
+function parseBankCsv(text: string): BankRows {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   const dataRows = lines.slice(1).map(line =>
     line.split(',').map(c => c.replace(/^"|"$/g, '').trim())
@@ -57,7 +61,7 @@ function parseBankCsv(text: string): CsvRow[] {
 }
 
 // PERF-02: SheetJS loads when a statement file is actually read (loadXlsx), not with the page.
-async function parseBankExcel(buffer: ArrayBuffer): Promise<CsvRow[]> {
+async function parseBankExcel(buffer: ArrayBuffer): Promise<BankRows> {
   const XLSX = await loadXlsx();
   const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
@@ -68,7 +72,7 @@ async function parseBankExcel(buffer: ArrayBuffer): Promise<CsvRow[]> {
 const fmt = (amount: number) =>
   new Intl.NumberFormat('hi-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(amount);
 
-const TODAY = new Date().toISOString().split('T')[0];
+const TODAY = todayStr;   // a function: read when the form opens, not once when the app loads
 
 const BankReconciliation: React.FC = () => {
   const { language } = useLanguage();
@@ -379,7 +383,7 @@ const BankReconciliation: React.FC = () => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 const isExcel = file.name.match(/\.xlsx?$/i);
-                const processRows = (rows: CsvRow[]) => {
+                const processRows = ({ rows, unread }: BankRows) => {
                   setCsvRows(rows);
                   let matched = 0;
                   rows.forEach(row => {
@@ -396,9 +400,17 @@ const BankReconciliation: React.FC = () => {
                     if (match) { clearVoucher(match.id); matched++; }
                   });
                   setAutoMatched(matched);
-                  toast({ title: language === 'hi'
-                    ? `${rows.length} पंक्तियाँ आयात हुईं, ${matched} वाउचर स्वतः मिलान हुए`
-                    : `${rows.length} rows imported, ${matched} vouchers auto-matched` });
+                  toast({
+                    title: language === 'hi'
+                      ? `${rows.length} पंक्तियाँ आयात हुईं, ${matched} वाउचर स्वतः मिलान हुए`
+                      : `${rows.length} rows imported, ${matched} vouchers auto-matched`,
+                    ...(unread > 0 ? {
+                      description: language === 'hi'
+                        ? `${unread} पंक्तियों की तारीख नहीं पढ़ी गई, इसलिए वे नहीं आईं। तारीख दिन/माह/वर्ष में रखें, जैसे 25/12/2026।`
+                        : `${unread} rows were left out because their date could not be read. Use day/month/year, e.g. 25/12/2026.`,
+                      variant: 'destructive' as const, duration: 12000,
+                    } : {}),
+                  });
                 };
                 const reader = new FileReader();
                 if (isExcel) {

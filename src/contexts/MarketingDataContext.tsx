@@ -605,7 +605,7 @@ export function MarketingProvider({ children }: { children: ReactNode }) {
 
   const resolveMspRate = useCallback(
     (args: { cropId: string; seasonId: string; date?: string }) =>
-      pickEffectiveMspRate(mspRates, { cropId: args.cropId, seasonId: args.seasonId, date: args.date || new Date().toISOString().slice(0, 10) }),
+      pickEffectiveMspRate(mspRates, { cropId: args.cropId, seasonId: args.seasonId, date: args.date || todayStr() }),
     [mspRates],
   );
 

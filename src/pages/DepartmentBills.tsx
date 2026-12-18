@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { useLabourData } from '@/contexts/LabourDataContext';
 import { useData } from '@/contexts/DataContext';
@@ -41,7 +42,7 @@ export default function DepartmentBills() {
   const [departmentId, setDepartmentId] = useState('');
   const [workOrderId, setWorkOrderId] = useState('');
   const [billType, setBillType] = useState<DeptBillType>('running');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayStr());
   const [amount, setAmount] = useState('');
   const [narration, setNarration] = useState('');
 
@@ -106,7 +107,7 @@ export default function DepartmentBills() {
 
   const openPay = (b: DepartmentBill) => {
     setPayBillId(b.id); setPayAmount(String(outstandingOf(b))); setPayMode('cash'); setPayBankId(bankAccounts[0]?.id || '');
-    setPayDate(new Date().toISOString().slice(0, 10)); setPayRef(''); setPayTds('');
+    setPayDate(todayStr()); setPayRef(''); setPayTds('');
     setPayOpen(true);
   };
 

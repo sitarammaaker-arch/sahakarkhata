@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClipboardCheck, FileText, AlertTriangle } from 'lucide-react';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { DECREASE_REASONS, INCREASE_REASONS, reasonLabel } from '@/lib/godownShortage';
 import {
   ALL_STOCK, buildCountSheet, countLine, validateCount, nextVerificationNo, certificateText, statusAfterPosting,
@@ -31,7 +31,7 @@ import {
 import { generateStockVerificationPDF } from '@/lib/pdfLazy';
 import type { StockAdjustmentReason, StockVerification as Verification, StockVerificationLine } from '@/types';
 
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 // Plain objects for the jsonb column (an interface has no index signature, so it is not `Json` to the client types).
 const jsonLines = (ls: readonly StockVerificationLine[]) => ls.map(l => ({ ...l }));
 type Entry = { physical: string; reason: StockAdjustmentReason | ''; person: string };

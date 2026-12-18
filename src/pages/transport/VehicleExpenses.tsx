@@ -4,6 +4,7 @@
  * the vehicle in Vehicle-wise Profit. A cost entered as a plain payment voucher has no vehicle and shows
  * there as "unallocated".
  */
+import { todayStr } from '@/lib/dateUtils';
 import { useMemo, useState } from 'react';
 import { Link } from '@/components/LocalLink';
 import { useTransportOps } from '@/contexts/TransportOpsContext';
@@ -21,7 +22,7 @@ import { resolveTransportAccounts, TRANSPORT_EXPENSE_ROLES } from '@/lib/transpo
 import type { VehicleExpense } from '@/types';
 import { confirmAction } from '@/lib/confirmAction';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayStr();
 
 export default function VehicleExpenses() {
   const { vehicles, vehicleExpenses, addVehicleExpense, deleteVehicleExpense } = useTransportOps();

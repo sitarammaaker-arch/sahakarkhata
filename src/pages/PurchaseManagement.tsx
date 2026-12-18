@@ -36,7 +36,7 @@ import { PackagePlus, Plus, Trash2, Eye, Pencil, Printer, Search, FileSpreadshee
 import { generatePurchaseRecordPDF } from '@/lib/pdfLazy';
 import { rcmTaxOutsideTotal } from '@/lib/rcm';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { getBankAccountIds } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { computeInvoiceTotals, autoRoundOff, MAX_ROUND_OFF } from '@/lib/invoiceTotals';
@@ -49,7 +49,7 @@ import { useOpenOnNew } from '@/hooks/useOpenOnNew';
 import CreditTermsField from '@/components/CreditTermsField';
 import { societyStateCode, isInterState, taxHeadMismatch } from '@/lib/gstStates';
 
-const TODAY = new Date().toISOString().split('T')[0];
+const TODAY = todayStr;   // a function: read when the form opens, not once when the app loads
 
 const fmt = (amount: number) =>
   new Intl.NumberFormat('hi-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(amount);

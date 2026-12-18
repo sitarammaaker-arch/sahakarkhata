@@ -4,6 +4,7 @@
  * Vouchers are stamped with the active branch (Header selector); reports view a
  * single branch or consolidated.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -21,7 +22,7 @@ import type { Branch } from '@/types';
 import { INTER_BRANCH_CONTROL_ID } from '@/lib/interBranch';
 import { confirmAction } from '@/lib/confirmAction';
 
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 
 const Branches: React.FC = () => {
   const { branches, addBranch, updateBranch, deleteBranch, transferBetweenBranches, getAccountBalance } = useData();

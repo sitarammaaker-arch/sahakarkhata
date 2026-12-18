@@ -9,6 +9,7 @@
  *
  * P2 totals auto-aggregate on the Annual Review page.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -72,7 +73,7 @@ const RecoverablesRegister: React.FC = () => {
   // at the data layer).
   const canEdit = can('update');
 
-  const defaultFyStart = societyFyStart(society) ?? fyStartOf(new Date().toISOString().split('T')[0]);
+  const defaultFyStart = societyFyStart(society) ?? fyStartOf(todayStr());
 
   const [fyFilter, setFyFilter] = useState<string>(defaultFyStart);
   const [search, setSearch] = useState('');

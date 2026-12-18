@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useHousingData } from '@/contexts/HousingDataContext';
@@ -113,7 +114,7 @@ export default function FlatsRegister() {
       ownerType: ownerTypeFrom(occupancy),
       area: area ? Number(area) : undefined,
       monthlyMaintenance: m,
-      registrationDate: new Date().toISOString().split('T')[0],
+      registrationDate: todayStr(),
     });
     if (f.id) { toast({ title: hi ? 'फ्लैट जोड़ा गया' : 'Flat added', description: `${f.flatNo}${f.blockNo ? ` / ${f.blockNo}` : ''}` }); resetForm(); }
   };

@@ -6,6 +6,7 @@
  * definitions come from stateAuditFormats.ts, amounts are resolved
  * from the trial balance. Supports PDF / Excel / CSV export.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
@@ -238,7 +239,7 @@ const AuditSchedules: React.FC = () => {
   const [view, setView] = useState<'state' | 'cas'>('state');
   // The statutory figures shown here come from the ONE rules source (#508) when checked against the
   // State Act's text — not the format's hard-coded defaults (RULE 2).
-  const limits = useMemo(() => statutoryLimits(society.state, new Date().toISOString().slice(0, 10)), [society.state]);
+  const limits = useMemo(() => statutoryLimits(society.state, todayStr()), [society.state]);
 
   // ── Export helpers ──────────────────────────────────────────────────────
   const exportRows = (schedule: ResolvedSchedule) =>

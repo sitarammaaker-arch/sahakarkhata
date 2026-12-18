@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useMarketingData } from '@/contexts/MarketingDataContext';
@@ -120,7 +121,7 @@ export default function ProcurementRegisters() {
   );
 
   // ── D2a: Bardana count register ──
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   const [bDate, setBDate] = useState(today);
   const [bDir, setBDir] = useState<'in' | 'out'>('in');
   const [bPartyType, setBPartyType] = useState<BardanaParty>('agency');

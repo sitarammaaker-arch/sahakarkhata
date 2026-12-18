@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { useMarketingData } from '@/contexts/MarketingDataContext';
 import { useData } from '@/contexts/DataContext';
@@ -151,7 +152,7 @@ export default function ProcurementMasters() {
   const [mSeasonId, setMSeasonId] = useState('');
   const [mRate, setMRate] = useState('');
   const [mFrom, setMFrom] = useState('');
-  const openAddMsp = () => { setMCropId(''); setMSeasonId(''); setMRate(''); setMFrom(new Date().toISOString().slice(0, 10)); setMspOpen(true); };
+  const openAddMsp = () => { setMCropId(''); setMSeasonId(''); setMRate(''); setMFrom(todayStr()); setMspOpen(true); };
   const saveMsp = () => {
     const r = Number(mRate);
     if (!mCropId) { toast({ title: hi ? 'फसल चुनें' : 'Select a crop', variant: 'destructive' }); return; }

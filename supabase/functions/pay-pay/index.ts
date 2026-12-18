@@ -21,6 +21,9 @@ import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
 import { canTransition, buildRunPayment, makePostVoucherPayload, payrollDocIds, PAYROLL_ROLES } from '../_shared/pay-core.mjs';
 import { rpc, loadHeads } from '../_shared/pay-ledger.ts';
 
+// The server runs in UTC: between 00:00 and 05:30 in India its date is still yesterday.
+const istToday = (): string => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
 const mfaPending = (t: string): boolean => {
   try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).mfa_pending === true; } catch { return true; }
 };
@@ -59,7 +62,7 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { return json(400, { error: 'bad JSON' }, CORS); }
   if (!body.runId) return json(400, { error: 'runId required' }, CORS);
   if (!body.paidFrom) return json(400, { error: 'भुगतान किस बैंक / नकद खाते से हुआ — paidFrom चुनें। / paidFrom (bank or cash account) required' }, CORS);
-  const paidDate = (body.paidDate ?? '').trim() || new Date().toISOString().slice(0, 10);
+  const paidDate = (body.paidDate ?? '').trim() || istToday();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paidDate)) return json(400, { error: 'paidDate must be YYYY-MM-DD' }, CORS);
 
   const sql = postgres(dbUrl, { prepare: false, max: 3 });

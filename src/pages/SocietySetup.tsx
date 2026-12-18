@@ -35,7 +35,7 @@ import { resolveCapabilities } from '@/lib/navigation';
 import type { SocietyType, VoucherType } from '@/types';
 import { accountCode } from '@/lib/accountCode';
 import { fyStartFromLabel, societyFyStart } from '@/lib/fyPeriod';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { confirmAction, promptAction } from '@/lib/confirmAction';
 import { reportStatus } from '@/lib/reports/reportStatus';
 import { supabase } from '@/lib/supabase';
@@ -315,7 +315,7 @@ const SocietySetup: React.FC = () => {
     });
   };
   const handleRequestUnlock = () => {
-    updateSociety({ fyUnlockRequestedBy: user?.email || '', fyUnlockRequestedAt: new Date().toISOString().split('T')[0] });
+    updateSociety({ fyUnlockRequestedBy: user?.email || '', fyUnlockRequestedAt: todayStr() });
     toast({ title: language === 'hi' ? 'अनलॉक अनुरोध दर्ज' : 'Unlock requested', description: language === 'hi' ? 'किसी दूसरे admin की मंज़ूरी के बाद FY अनलॉक होगा।' : 'A different admin must approve before the FY unlocks.' });
   };
   const handleApproveUnlock = () => {
@@ -403,7 +403,7 @@ const SocietySetup: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `backup-before-reset-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `backup-before-reset-${todayStr()}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch { /* backup download failed — proceed anyway */ }

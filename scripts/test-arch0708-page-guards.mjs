@@ -77,7 +77,7 @@ console.error = qerr; console.warn = qwarn;
     'src/pages/TdsRegister.tsx': ["guardPageWrite('update')", "guardPageWrite('create', entryForm.date)", "guardPageWrite('create', challanForm.challanDate)", "guardPageWrite('delete', entries.find(e => e.id === id)?.date)", "guardPageWrite('delete', challans.find(c => c.id === id)?.challanDate)"],
     'src/pages/BankReconciliation.tsx': ["guardPageWrite('create', asOfDate)", "guardPageWrite('delete', records.find(r => r.id === id)?.asOfDate)"],
     'src/pages/LoanInterest.tsx': ["guardPageWrite('create', toDate)"],
-    'src/pages/ProfitDistribution.tsx': ["guardPageWrite('update')", "guardPageWrite('create', payDate)", "guardPageWrite('create', new Date().toISOString().split('T')[0])"],
+    'src/pages/ProfitDistribution.tsx': ["guardPageWrite('update')", "guardPageWrite('create', payDate)", "guardPageWrite('create', todayStr())"],
   };
   for (const [f, calls] of Object.entries(pages)) {
     const src = read(f);

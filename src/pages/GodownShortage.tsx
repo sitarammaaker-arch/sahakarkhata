@@ -20,11 +20,11 @@ import { PackageMinus, Download, FileSpreadsheet, FileText } from 'lucide-react'
 import { PrintButton, PrintHeader } from '@/components/ReportPrint';
 import { buildShortageRegister, reasonLabel, type PersonDues, type ShortageRow } from '@/lib/godownShortage';
 import { societyFyStart } from '@/lib/fyPeriod';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
 import { generateGodownShortagePDF } from '@/lib/pdfLazy';
 
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 
 export default function GodownShortage() {
   const { society, stockMovements, stockItems, godowns, vouchers, accounts, reverseStockShortage, writeOffShortage } = useData();

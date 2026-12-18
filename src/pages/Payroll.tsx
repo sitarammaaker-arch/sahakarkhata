@@ -8,6 +8,7 @@
  * the ledger → pay; plus payslip print, Register CSV, and the PF ECR filing file. Writes go through the
  * pay-* Edge Functions (the browser cannot touch the pay_* schemas); reads via the tenant-safe RPCs.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -195,7 +196,7 @@ const Payroll: React.FC = () => {
   // P1: paying salaries asks WHICH bank / cash account the money leaves from (the payment voucher credits it) and on what date.
   const [payDlg, setPayDlg] = useState<{ runId: string } | null>(null);
   const [payFrom, setPayFrom] = useState('');
-  const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [payDate, setPayDate] = useState(() => todayStr());
   const payChoices = [...new Set([...getBankAccountIds(accounts), ACCOUNT_IDS.CASH])]
     .map((id) => accounts.find((a) => a.id === id))
     .filter((a): a is NonNullable<typeof a> => !!a)
@@ -989,7 +990,7 @@ const Payroll: React.FC = () => {
         <Wallet className="h-6 w-6 text-primary" />
         <h1 className="text-xl md:text-2xl font-semibold">{hi ? 'पेरोल' : 'Payroll'}</h1>
         <Badge variant="secondary" className="ml-1">{hi ? 'नया इंजन' : 'new engine'}</Badge>
-        <Button className="ml-auto" size="sm" variant="ghost" onClick={() => { const p = new Date().toISOString().slice(0, 7); setAttListPeriod(p); setAttListOpen(true); loadAttList(p); }}>
+        <Button className="ml-auto" size="sm" variant="ghost" onClick={() => { const p = todayStr().slice(0, 7); setAttListPeriod(p); setAttListOpen(true); loadAttList(p); }}>
           <Users className="h-4 w-4 mr-1" /> {hi ? 'उपस्थिति' : 'Attendance'}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => { setStatKey(''); setStatOpen(true); }}>
@@ -1161,7 +1162,7 @@ const Payroll: React.FC = () => {
             <Users className="h-4 w-4 text-primary" />
             <span className="font-medium">{hi ? 'कर्मचारी' : 'Employees'}</span>
             <Badge variant="outline">{activeEmployees.length}</Badge>
-            <Button className="ml-auto" size="sm" variant="outline" onClick={() => { setEmpName(''); setEmpCode(''); setEmpBasic(''); setEmpType('permanent'); setEmpJoin(new Date().toISOString().slice(0,10)); setEmpOpen(true); }}>
+            <Button className="ml-auto" size="sm" variant="outline" onClick={() => { setEmpName(''); setEmpCode(''); setEmpBasic(''); setEmpType('permanent'); setEmpJoin(todayStr()); setEmpOpen(true); }}>
               <UserPlus className="h-4 w-4 mr-1" /> {hi ? 'कर्मचारी जोड़ें' : 'Add employee'}
             </Button>
           </div>
@@ -1217,7 +1218,7 @@ const Payroll: React.FC = () => {
             <div className="space-y-1"><Label>{hi ? 'कर्मचारी कोड' : 'Employee code'}</Label><Input value={empCode} onChange={(e) => setEmpCode(e.target.value)} placeholder="E001" /></div>
             <div className="space-y-1">
               <Label>{hi ? 'नियुक्ति तिथि' : 'Date of joining'}</Label>
-              <Input type="date" value={empJoin} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setEmpJoin(e.target.value)} />
+              <Input type="date" value={empJoin} max={todayStr()} onChange={(e) => setEmpJoin(e.target.value)} />
             </div>
             <div className="space-y-1">
               <Label>{hi ? 'प्रकार' : 'Type'}</Label>
@@ -1466,7 +1467,7 @@ const Payroll: React.FC = () => {
             <div className="border-t pt-3 space-y-2">
               <Label className="text-sm font-medium">{hi ? 'नियुक्ति तिथि' : 'Date of joining'}</Label>
               <div className="flex gap-2">
-                <Input type="date" className="h-8 flex-1 min-w-0" max={new Date().toISOString().slice(0, 10)}
+                <Input type="date" className="h-8 flex-1 min-w-0" max={todayStr()}
                   value={joinEdit} onChange={(e) => setJoinEdit(e.target.value)} />
                 <Button size="sm" variant="outline" className="shrink-0" onClick={saveJoining} disabled={joinBusy || !joinEdit}>
                   {joinBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : (hi ? 'बदलें' : 'Update')}

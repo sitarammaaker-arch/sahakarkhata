@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FileText, Download, Plus, AlertTriangle, CheckCircle2, Clock, FileSpreadsheet, Calendar, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { salaryTdsWhen, quarterMonths, type Quarter } from '@/lib/form24Q';
 import { generate26QText, download26Q, validate26QData, validate26QQuarter, quarterFor26Q, entriesFor26Q, getQuarterFromDate, getQuarterDueDate } from '@/lib/tds26q';
 import { applyPercent, toMinor, toRupees } from '@/lib/money';
@@ -65,7 +65,7 @@ const QUARTERS: { value: TdsQuarter; label: string; months: string }[] = [
 ];
 
 const EMPTY_ENTRY = (): Omit<TdsEntry, 'id' | 'createdAt'> => ({
-  date: new Date().toISOString().split('T')[0],
+  date: todayStr(),
   deducteePan: '',
   deducteeName: '',
   deducteeType: 'individual' as TdsDeducteeType,
@@ -74,18 +74,18 @@ const EMPTY_ENTRY = (): Omit<TdsEntry, 'id' | 'createdAt'> => ({
   grossAmount: 0,
   tdsRate: 0,
   tdsAmount: 0,
-  quarter: getQuarterFromDate(new Date().toISOString().split('T')[0]),
+  quarter: getQuarterFromDate(todayStr()),
   financialYear: '',
   status: 'pending',
 });
 
 const EMPTY_CHALLAN = (): Omit<TdsChallan, 'id' | 'createdAt'> => ({
   bsrCode: '',
-  challanDate: new Date().toISOString().split('T')[0],
+  challanDate: todayStr(),
   challanSerial: '',
   amount: 0,
   bankName: '',
-  quarter: getQuarterFromDate(new Date().toISOString().split('T')[0]),
+  quarter: getQuarterFromDate(todayStr()),
   financialYear: '',
   status: 'paid',   // a challan number / BSR code exists only once the tax is deposited
 });
@@ -127,7 +127,7 @@ const TdsRegister: React.FC = () => {
       () => setLinks(storage.getTdsChallanLinks()),
     );
   }, [user?.societyId]);
-  const [selectedQuarter, setSelectedQuarter] = useState<TdsQuarter>(() => getQuarterFromDate(new Date().toISOString().split('T')[0]));
+  const [selectedQuarter, setSelectedQuarter] = useState<TdsQuarter>(() => getQuarterFromDate(todayStr()));
   const [showAddEntry, setShowAddEntry] = useState(false);
   const [showAddChallan, setShowAddChallan] = useState(false);
   const [entryForm, setEntryForm] = useState(EMPTY_ENTRY());

@@ -114,7 +114,7 @@ import type { Farmer, ProcurementLot, ProcurementEvent, QualityTest, MoistureRec
 import { resolvePostingLegs, buildEngineVoucherLines } from '@/lib/procurement';
 import { procurementPostingBinding, missingProcurementRoles, PROCUREMENT_ROLE_LABEL_HI, PROCUREMENT_ROLE_LABEL_EN, resolveProcurementAccountId } from '@/lib/procurement/accounts';
 import { isRejectedQuality, procurementBusinessDate, allocateFarmerCode, canRecordQuality, farmerPaidByEngineVoucher, withDerivedAmountPaid, FARMER_PAYMENT_REF_TYPE, agencyDirectAccounts, isLotCancelled, lotCancelBlockers, LOT_CANCEL_BLOCKER_TEXT, ENGINE_REVERSAL_REF_TYPE, COMMISSION_ACCRUAL_REF_TYPE, procurementLegsOf, isValidIfsc, isValidBankAccount } from '@/lib/procurement/agentFlow';
-import { todayStr } from '@/lib/dateUtils';
+import { todayStr, monthEndStr } from '@/lib/dateUtils';
 import { calcDepForFY, DEP_ACCOUNTS, parseFY, wdvAccumulatedBefore, fyOfDate, nextFY } from '@/lib/depreciation';
 import { assetDisposalPosting, assetAcquisitionPosting, ASSET_ACCOUNTS, disposalGainAccountId } from '@/lib/assetDisposal';
 import { resolveAssetHead, resolveAssetHeads, missingAssetHeadsText, type AssetHeadKind } from '@/lib/assetHeads';
@@ -3174,7 +3174,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (!opts?.engine && guardLoanVoucher(id, { hi: 'reverse', en: 'reversed' })) return null;   // LOAN-04
     if (guardSalaryVoucher(id, 'reverse')) return null;
     if (!opts?.engine && guardDocumentOwnedVoucher(id, { hi: 'reverse', en: 'reversed' })) return null;   // X-2
-    const revDate = new Date().toISOString().split('T')[0];
+    const revDate = todayStr();
     if (guardPeriodLock(revDate)) return null; // reversal must post into an open period
 
     // Build the contra reversal: swap Dr/Cr (and flip each compound line). addVoucher runs
@@ -3258,7 +3258,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (guardFYLocked()) return;
     const current = vouchersRef.current.find(v => v.id === id);
     if (!current) return;
-    const cleared = { ...current, isCleared: true, clearedDate: clearedDate ?? new Date().toISOString().split('T')[0] };
+    const cleared = { ...current, isCleared: true, clearedDate: clearedDate ?? todayStr() };
     setVouchersState(prev => { const updated = prev.map(v => v.id === id ? cleared : v); return updated; });
     // Only the two changed columns — re-upserting the whole client copy could overwrite server-owned
     // fields (e.g. a server-assigned number) with a stale local copy (B3). S4-a: via the server when ON.
@@ -3565,7 +3565,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const postJoiningReceipts = useCallback((m: Member, opts: { quiet?: boolean; fallbackBranch?: string } = {}): 'posted' | 'historical' | 'locked' | 'none' => {
     const plan = planJoiningReceipts(m, {
       financialYear: societyRef.current?.financialYear || '',
-      today: new Date().toISOString().slice(0, 10),
+      today: todayStr(),
       bankAccountId: defaultBankAccountId(accountsRef.current) || null,
     });
     if (plan.mode === 'historical') {
@@ -3685,7 +3685,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const addMember = useCallback((data: Omit<Member, 'id'>, opts: { quiet?: boolean; onSaved?: (m: Member) => void; onFailed?: () => void } = {}): Member => {
     if (guardFYLocked()) return { ...data, id: '' } as Member;
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
     const newMember: Member = {
       ...data, id: crypto.randomUUID(), branchId: data.branchId ?? branchToStamp(activeBranchIdRef.current, headOfficeIdRef.current),
       // M2: a new application starts the r.17 / s.16 clock on the day it is received.
@@ -3869,7 +3869,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return false;
     }
     // M4: r.22(c) — the date the member really ceased (a resignation / death recorded later keeps its own date).
-    const changedAt = opts?.effectiveDate || new Date().toISOString().split('T')[0];
+    const changedAt = opts?.effectiveDate || todayStr();
     const resolutionNo = opts?.resolutionNo?.trim() || undefined;
     const resolutionDate = opts?.resolutionDate || undefined;
     const details = opts?.details && Object.keys(opts.details).length ? opts.details : undefined;
@@ -4150,7 +4150,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const amt = toRupees(toMinor(amount));
     const v = validateShareOp(type, amt, member.shareCapital || 0);
     if (!v.ok) { toastRef.current({ title: tr('अमान्य शेयर संचालन', 'Invalid share operation'), description: v.error, variant: 'destructive', duration: 9000 }); return false; }
-    const date = opts?.date || new Date().toISOString().split('T')[0];
+    const date = opts?.date || todayStr();
     if (guardPeriodLock(date)) return false;
     const payout = opts?.mode === 'bank' ? (defaultBankAccountId(accounts) || ACCOUNT_IDS.BANK) : ACCOUNT_IDS.CASH;
     const reserve = opts?.reserveAccountId || '1201';
@@ -4366,7 +4366,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // open/deposit/withdraw: each cash movement posts a voucher (Dr/Cr the 2107/2108
   // liability) and updates the account balance + the deposit sub-ledger.
   const nextDepositAccountNo = (type: DepositType): string => {
-    const yy = (societyRef.current?.financialYear || '').split('-')[0] || new Date().toISOString().slice(0, 4);
+    const yy = (societyRef.current?.financialYear || '').split('-')[0] || todayStr().slice(0, 4);
     const n = depositAccountsRef.current.filter(d => d.depositType === type).length + 1;
     return `${type}/${yy}/${String(n).padStart(4, '0')}`;
   };
@@ -4658,7 +4658,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const markComplianceFiled = useCallback((itemId: string, note?: string): void => {
     if (guardFYLocked()) return;   // RULE 6
     if (complianceFilingsRef.current.some(f => f.itemId === itemId)) return;
-    const filing: ComplianceFiling = { id: crypto.randomUUID(), itemId, filedAt: new Date().toISOString().split('T')[0], filedBy: userRef.current?.name, note };
+    const filing: ComplianceFiling = { id: crypto.randomUUID(), itemId, filedAt: todayStr(), filedBy: userRef.current?.name, note };
     complianceFilingsRef.current = [...complianceFilingsRef.current, filing];
     setComplianceFilingsState(prev => [...prev, filing]);
     supabase.from('compliance_filings').upsert(withSoc(filing)).then(({ error }) => {
@@ -4901,7 +4901,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (guardFYLocked()) return;   // RULE 6
     const member = membersRef.current.find(m => m.id === id);
     if (!member) return;
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
     const admissionDate = decision?.admissionDate || today;
     // M2: r.22(b) — the register's date of entry is the admission date, so joinDate follows it (and the joining
     // receipt is dated then); the application date is kept separately.
@@ -4938,7 +4938,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       toastRef.current({ title: tr('कारण ज़रूरी है', 'Reason required'), description: tr('अस्वीकृति का कारण लिखें (नियम 17)। (A reason is required.)', 'Write the reason for rejection (Rule 17). (A reason is required.)'), variant: 'destructive' });
       return;
     }
-    const rejected: Member = { ...member, approvalStatus: 'rejected' as const, rejectionReason: why, decidedAt: new Date().toISOString().split('T')[0], applicationDate: applicationReceivedOn(member) };
+    const rejected: Member = { ...member, approvalStatus: 'rejected' as const, rejectionReason: why, decidedAt: todayStr(), applicationDate: applicationReceivedOn(member) };
     setMembersState(prev => prev.map(m => m.id === id ? rejected : m));
     supabase.from('members').upsert(memberRow(rejected)).then(({ error }) => {
       if (error) {   // RULE 1: revert so state matches Supabase
@@ -5537,7 +5537,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     updateSociety({
       fyLocked: true,
-      fyLockedAt: new Date().toISOString().split('T')[0],
+      fyLockedAt: todayStr(),
       fyLockedBy: userRef.current?.name || 'Admin',
       fyUnlockRequestedBy: undefined,
       fyUnlockRequestedAt: undefined,
@@ -6744,7 +6744,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const member = membersRef.current.find(m => m.id === newLoan.memberId);
         const dv = addVoucher({
           type: 'payment',
-          date: newLoan.disbursementDate || new Date().toISOString().split('T')[0],
+          date: newLoan.disbursementDate || todayStr(),
           debitAccountId: loanAccount.id,
           creditAccountId: ACCOUNT_IDS.CASH,
           amount: newLoan.amount,
@@ -6862,7 +6862,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
       const posting = assetAcquisitionPosting(data.category, data.cost, cashBank, costId);
       const v = addVoucher({
-        type: 'payment', date: data.purchaseDate || new Date().toISOString().split('T')[0],
+        type: 'payment', date: data.purchaseDate || todayStr(),
         debitAccountId: posting.assetAccount, creditAccountId: cashBank, amount: posting.amount,
         lines: posting.lines.map(l => ({ id: crypto.randomUUID(), accountId: l.accountId, type: l.type, amount: l.amount })),
         narration: `Asset acquisition: ${assetNo} ${data.name} — capitalized ₹${posting.amount.toLocaleString('en-IN')}`,
@@ -7193,7 +7193,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     addVoucher({
       type: 'journal',
-      date: new Date().toISOString().split('T')[0],
+      date: todayStr(),
       debitAccountId: '3403',   // Trading Goods inventory (Balance Sheet asset)
       creditAccountId: '5150',  // Audit C-8: dedicated Closing Stock A/c — keeps Purchases (5101) gross
       amount,
@@ -7394,7 +7394,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (guardFYLocked()) return;
     const item = stockItems.find(i => i.id === id);
     if (!item) return;
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
     // Soft-delete: mark inactive, zero out stock (preserve history)
     setStockItemsState(prev => prev.map(i => i.id === id ? { ...i, isActive: false, currentStock: 0 } : i));
     // The write-off journal and the movement clean-up run only once the item row is saved in the cloud
@@ -7577,7 +7577,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     const by = user?.name ?? 'System';
     const back: StockMovement = {
-      id: crypto.randomUUID(), createdAt: new Date().toISOString(), date: new Date().toISOString().split('T')[0], itemId: orig.itemId, type: 'adjustment',
+      id: crypto.randomUUID(), createdAt: new Date().toISOString(), date: todayStr(), itemId: orig.itemId, type: 'adjustment',
       qty: Math.abs(orig.qty), rate: orig.rate, amount: Math.abs(orig.amount), referenceNo: orig.referenceNo, narration: `${tr('घटत रद्द', 'Shortage cancelled')}: ${reason}`,
       godownId: orig.godownId, reason: 'shortageReversal', responsiblePerson: orig.responsiblePerson,
     };
@@ -7660,7 +7660,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const nameOf = (id: string) => id === UNASSIGNED_GODOWN ? tr('बिना गोदाम', 'No godown') : (godowns.find(g => g.id === id)?.name || id);
     const seq = new Set(movs.filter(m => (m.referenceNo || '').startsWith('TRF/')).map(m => m.referenceNo)).size + 1;
     const transferNo = `TRF/${seq}`;
-    const date = input.date || new Date().toISOString().split('T')[0];
+    const date = input.date || todayStr();
     const [outLeg, inLeg] = buildTransferLegs({ ...input, rate, date, transferNo, fromLabel: nameOf(input.fromGodownId), toLabel: nameOf(input.toGodownId) });
     const now = new Date().toISOString();
     const outMv: StockMovement = { ...outLeg, id: crypto.randomUUID(), createdAt: now };
@@ -8407,8 +8407,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const emp = employees.find(e => e.id === base.employeeId);
       const payableAcc = accounts.find(a => a.id === '2103')?.id || '2103';
       const accrualDate = /^\d{4}-\d{2}$/.test(base.month || '')
-        ? new Date(Number(base.month.slice(0, 4)), Number(base.month.slice(5, 7)), 0).toISOString().split('T')[0]
-        : base.createdAt.split('T')[0];
+        ? monthEndStr(base.month)
+        : todayStr();
       // ECR-14: when a statutory breakdown is present, book gross + employer contributions
       // to Salary Expense and split the employee dues + employer contributions to their
       // payable heads (EPF 2203 / ESI 2204 / PT 2207 / TDS 2202). Otherwise keep the legacy
@@ -8527,7 +8527,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const debitAcc = oldRecord.accrualVoucherId ? (accounts.find(a => a.id === '2103')?.id || '2103') : '5201';
       const newV = addVoucher({
         type: 'payment' as const,
-        date: merged.paidDate || new Date().toISOString().split('T')[0],
+        date: merged.paidDate || todayStr(),
         debitAccountId: debitAcc,
         creditAccountId: creditAcc,
         amount: merged.netSalary,

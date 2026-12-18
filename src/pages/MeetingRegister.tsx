@@ -64,7 +64,7 @@ const nextMeetingNo = (meetings: Meeting[], type: MeetingType): string => {
 
 const EMPTY_FORM = {
   type: 'AGM' as MeetingType,
-  date: new Date().toISOString().split('T')[0],
+  date: todayStr(),
   time: '10:00',
   venue: '',
   agenda: '',

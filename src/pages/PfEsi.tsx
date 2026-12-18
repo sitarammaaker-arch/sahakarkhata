@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useEffect, useMemo, useState } from 'react';
 import { useLabourData, pfEsiDefaultsFor, type PfEsiConfig } from '@/contexts/LabourDataContext';
 import { useData } from '@/contexts/DataContext';
@@ -25,9 +26,9 @@ export default function PfEsi() {
   const bankIds = getBankAccountIds(accounts);
   const bankAccounts = accounts.filter(a => bankIds.includes(a.id));
 
-  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(() => todayStr().slice(0, 7));
   // Rates for the chosen wage month from the dated rules (same as Salary / Payroll); still editable for a run.
-  const [cfg, setCfg] = useState<PfEsiConfig>(() => pfEsiDefaultsFor(new Date().toISOString().slice(0, 7)));
+  const [cfg, setCfg] = useState<PfEsiConfig>(() => pfEsiDefaultsFor(todayStr().slice(0, 7)));
   useEffect(() => { setCfg(pfEsiDefaultsFor(period)); }, [period]);
   const setRate = (k: keyof PfEsiConfig, v: string) => setCfg(c => ({ ...c, [k]: Number(v) || 0 }));
 
@@ -51,10 +52,10 @@ export default function PfEsi() {
   const [depDate, setDepDate] = useState('');
 
   const post = () => {
-    const r = postPfEsi(period, cfg, new Date().toISOString().slice(0, 10));
+    const r = postPfEsi(period, cfg, todayStr());
     if (r.id) { /* success toast shown by context */ }
   };
-  const openDep = (runId: string) => { setDepRunId(runId); setDepMode('bank'); setDepBankId(bankAccounts[0]?.id || ''); setDepDate(new Date().toISOString().slice(0, 10)); setDepOpen(true); };
+  const openDep = (runId: string) => { setDepRunId(runId); setDepMode('bank'); setDepBankId(bankAccounts[0]?.id || ''); setDepDate(todayStr()); setDepOpen(true); };
   const confirmDep = () => {
     const v = depositPfEsi({ runId: depRunId, mode: depMode, bankAccountId: depMode === 'bank' ? (depBankId || undefined) : undefined, date: depDate });
     if (v.id) setDepOpen(false);

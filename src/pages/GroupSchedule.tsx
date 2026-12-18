@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { fyStartOf } from '@/lib/fyPeriod';
 import { downloadExcel } from '@/lib/exportUtils';
 import { generateGroupSchedulePDF } from '@/lib/pdfLazy';
@@ -37,7 +37,7 @@ const GroupSchedule: React.FC = () => {
   const navigate = useNavigate();
 
   const fyEnd = `20${(society.financialYear || '').split('-')[1]}-03-31`;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   const [asOn, setAsOn] = useState(today < fyEnd ? today : fyEnd);
   const fyStart = fyStartOf(asOn);
 

@@ -4,6 +4,7 @@
  * daily-wage labour (muster). It does not merge the write paths — it surfaces
  * both so the monthly PF/ESI challan figure ties out in one place.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useLabourData, pfEsiDefaultsFor } from '@/contexts/LabourDataContext';
@@ -15,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Scale, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { reconcileStatutory, salariedRow, labourRow, checkSlipsAgainstLedger, type SlipLedgerIssue } from '@/lib/statutoryReconciliation';
 
-const currentMonth = () => new Date().toISOString().slice(0, 7); // YYYY-MM
+const currentMonth = () => todayStr().slice(0, 7); // YYYY-MM
 
 const StatutoryReconciliation: React.FC = () => {
   const { salaryRecords, vouchers } = useData();

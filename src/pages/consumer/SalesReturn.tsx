@@ -16,14 +16,14 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Undo2, Search, Trash2, Download, Pencil } from 'lucide-react';
 import { downloadCSV } from '@/lib/exportUtils';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import type { SalesReturnRefund, SalesReturn } from '@/types';
 import { useOpenOnNew } from '@/hooks/useOpenOnNew';
 import { confirmAction } from '@/lib/confirmAction';
 
-const TODAY = () => new Date().toISOString().split('T')[0];
+const TODAY = () => todayStr();
 const fmt = (amount: number) =>
   new Intl.NumberFormat('hi-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(amount);
 

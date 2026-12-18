@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { useHousingData } from '@/contexts/HousingDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -21,7 +22,7 @@ const EQUIPMENT = [
   { id: 'housekeeping', en: 'Housekeeping', hi: 'स्वच्छता' },
   { id: 'other', en: 'Other', hi: 'अन्य' },
 ];
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 const daysTo = (d?: string) => d ? Math.floor((Date.parse(d) - Date.parse(today())) / 86400000) : null;
 
 export default function Amc() {

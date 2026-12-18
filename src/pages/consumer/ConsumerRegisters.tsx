@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
@@ -16,7 +17,7 @@ import { buildCounterSummary, buildOutstandingRegister } from '@/lib/consumer/re
 import { downloadCSV } from '@/lib/exportUtils';
 import { cn } from '@/lib/utils';
 
-const TODAY = () => new Date().toISOString().split('T')[0];
+const TODAY = () => todayStr();
 const fmt = (amount: number) =>
   new Intl.NumberFormat('hi-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(amount);
 

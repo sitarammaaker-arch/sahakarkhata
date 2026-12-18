@@ -27,7 +27,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PiggyBank, Plus, ArrowDownCircle, ArrowUpCircle, History, Search, Percent, Lock, ListChecks, Download, FileSpreadsheet, CalendarCheck, ClipboardList } from 'lucide-react';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { sbInterest } from '@/lib/depositInterest';
 import { asDayCount } from '@/lib/interestDayCount';
 import { buildRdSchedule, missedCount } from '@/lib/rdSchedule';
@@ -57,7 +57,7 @@ const TYPE_LABELS: Record<DepositType, { hi: string; en: string }> = {
   CD: { hi: 'अनिवार्य जमा (CD)', en: 'Compulsory (CD)' },
 };
 
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 
 const Deposits: React.FC = () => {
   const { language } = useLanguage();

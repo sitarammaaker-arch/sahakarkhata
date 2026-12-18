@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
@@ -27,7 +28,7 @@ const CATEGORIES: AssetCategory[] = ['Land', 'Building', 'Furniture', 'Equipment
 const EMPTY_FORM = {
   name: '',
   category: 'Furniture' as AssetCategory,
-  purchaseDate: new Date().toISOString().split('T')[0],
+  purchaseDate: todayStr(),
   cost: '',
   depreciationRate: String(standardDepreciationRate('Furniture')),   // ECR-15: default from rate master
   depreciationMethod: 'SLM' as 'SLM' | 'WDV',
@@ -171,7 +172,7 @@ const AssetRegister: React.FC = () => {
   const [disposeTarget, setDisposeTarget] = useState<Asset | null>(null);
   const [disposeProceeds, setDisposeProceeds] = useState('');
   const [disposeMode, setDisposeMode] = useState<'cash' | 'bank'>('cash');
-  const [disposeDate, setDisposeDate] = useState(new Date().toISOString().split('T')[0]);
+  const [disposeDate, setDisposeDate] = useState(todayStr());
   const [form, setForm] = useState(EMPTY_FORM);
   const [isPosting, setIsPosting] = useState(false);
 
@@ -338,7 +339,7 @@ const AssetRegister: React.FC = () => {
 
         const dv = addVoucher({
           type: 'journal',
-          date: form.disposalDate || new Date().toISOString().split('T')[0],
+          date: form.disposalDate || todayStr(),
           debitAccountId: lines.find(l => l.type === 'Dr')?.accountId || '',
           creditAccountId: lines.find(l => l.type === 'Cr')?.accountId || '',
           amount: cost,
@@ -585,7 +586,7 @@ const AssetRegister: React.FC = () => {
                         <div className="flex gap-1">
                           {a.status === 'active' && (
                             <Button variant="ghost" size="icon" className="text-emerald-700 hover:bg-emerald-50" title={hi ? 'निपटान (बिक्री/scrap)' : 'Dispose (sell/scrap)'}
-                              onClick={() => { setDisposeTarget(a); setDisposeProceeds(''); setDisposeMode('cash'); setDisposeDate(new Date().toISOString().split('T')[0]); }}>
+                              onClick={() => { setDisposeTarget(a); setDisposeProceeds(''); setDisposeMode('cash'); setDisposeDate(todayStr()); }}>
                               <Banknote className="h-4 w-4" />
                             </Button>
                           )}

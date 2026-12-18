@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useMemo } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useDairyData } from '@/contexts/DairyDataContext';
@@ -16,7 +17,7 @@ import { societyFyStart } from '@/lib/fyPeriod';
 import { confirmAction } from '@/lib/confirmAction';
 
 const inr = (n: number) => `₹${(Number.isFinite(n) ? n : 0).toLocaleString('en-IN')}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayStr();
 const out = (d: DairyDistribution) => Math.max(0, +(d.total - d.amountPaid).toFixed(2));
 
 function DistributionCard({ d, surplus }: { d: DairyDistribution; surplus: number }) {

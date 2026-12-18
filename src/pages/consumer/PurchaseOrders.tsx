@@ -18,7 +18,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { ClipboardList, Plus, Trash2, CheckCircle2, PackageCheck, AlertTriangle } from 'lucide-react';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { buildGrnInvoice } from '@/lib/consumer/purchaseOrder';
@@ -32,7 +32,7 @@ const REASON_HI: Record<string, { hi: string; en: string }> = {
   'price-variance': { hi: 'दर अंतर', en: 'Price variance' }, 'unbilled': { hi: 'बिल नहीं', en: 'Unbilled' }, 'extra-invoice-line': { hi: 'अतिरिक्त बिल पंक्ति', en: 'Extra invoice line' },
 };
 
-const TODAY = () => new Date().toISOString().split('T')[0];
+const TODAY = () => todayStr();
 const fmt = (amount: number) =>
   new Intl.NumberFormat('hi-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(amount);
 

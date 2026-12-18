@@ -34,7 +34,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { BadgeDollarSign, UserPlus, Pencil, Trash2, Search, CheckCircle, Users, AlertTriangle, Download, FileSpreadsheet, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { useToast } from '@/hooks/use-toast';
 import type { Employee, SalaryRecord, PaymentMode, EntityLink } from '@/types';
 import { LinkedDeleteDialog } from '@/components/LinkedDeleteDialog';
@@ -45,7 +45,7 @@ import { generateSalarySlipPDF } from '@/lib/pdfLazy';
 const fmt = (n: number) =>
   new Intl.NumberFormat('hi-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(n);
 
-const currentMonth = () => new Date().toISOString().slice(0, 7); // YYYY-MM
+const currentMonth = () => todayStr().slice(0, 7); // YYYY-MM
 
 const monthLabel = (ym: string) => {
   if (!ym) return '';
@@ -59,7 +59,7 @@ const EMPTY_EMP_FORM = {
   name: '',
   nameHi: '',
   designation: '',
-  joinDate: new Date().toISOString().split('T')[0],
+  joinDate: todayStr(),
   basicSalary: '',
   phone: '',
   bankAccount: '',
@@ -280,7 +280,7 @@ const SalaryManagement: React.FC = () => {
   // (stale), OR it does but nobody has verified the figures. Unverified is quieter than
   // stale but it is not safe — the clerk is about to accept this number into a salary
   // record either way, so both earn the amber.
-  const tdsBasis = resolveTaxBasis(new Date().toISOString().slice(0, 10));
+  const tdsBasis = resolveTaxBasis(todayStr());
   const tdsStale = tdsBasis.stale || !tdsBasis.set.verified;
 
   /**
@@ -335,7 +335,7 @@ const SalaryManagement: React.FC = () => {
   const [historyEmpFilter, setHistoryEmpFilter] = useState('all');
   const [historyPaidFilter, setHistoryPaidFilter] = useState('all');
   const [markPaidId, setMarkPaidId] = useState<string | null>(null);
-  const [markPaidDate, setMarkPaidDate] = useState(new Date().toISOString().split('T')[0]);
+  const [markPaidDate, setMarkPaidDate] = useState(todayStr());
   const [markPaidMode, setMarkPaidMode] = useState<PaymentMode>('bank');
   const [markPaidBankId, setMarkPaidBankId] = useState<string>('');   // which bank, when mode = 'bank'
   const [deleteSlipId, setDeleteSlipId] = useState<string | null>(null);
@@ -1321,7 +1321,7 @@ const SalaryManagement: React.FC = () => {
                                   title={hi ? 'भुगतान चिह्नित करें' : 'Mark as paid'}
                                   onClick={() => {
                                     setMarkPaidId(record.id);
-                                    setMarkPaidDate(new Date().toISOString().split('T')[0]);
+                                    setMarkPaidDate(todayStr());
                                     setMarkPaidMode(record.paymentMode === 'credit' ? 'bank' : record.paymentMode);   // no Credit in the dialog
                                     setMarkPaidBankId(record.bankAccountId || '');
                                   }}

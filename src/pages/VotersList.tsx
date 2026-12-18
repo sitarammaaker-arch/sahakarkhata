@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { downloadExcel } from '@/lib/exportUtils';
 import { generateVotersListPDF, generateDefaulterListPDF } from '@/lib/pdfLazy';
 import { voterRoll, defaulterList, reservationSummary, EXCLUSION_LABEL, EXCLUSION_LABEL_EN } from '@/lib/members/voters';
@@ -33,7 +33,7 @@ const VotersList: React.FC = () => {
   const { can } = useAuth();
   const canExport = can('export');
   const { members, loans, kccLoans, society } = useData();
-  const [asOn, setAsOn] = useState(() => new Date().toISOString().split('T')[0]);
+  const [asOn, setAsOn] = useState(() => todayStr());
   const haryana = isHaryana(society.state);
 
   const roll = useMemo(() => voterRoll(members, loans, kccLoans, asOn), [members, loans, kccLoans, asOn]);

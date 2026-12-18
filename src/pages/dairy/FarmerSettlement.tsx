@@ -13,11 +13,11 @@ import type { DairySettlement } from '@/types';
 import EntityExportButton from '@/components/export/EntityExportButton';
 import { WhatsAppShareButton } from '@/components/WhatsAppShareButton';
 import { milkSettlementMessage } from '@/lib/whatsappReminders';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { confirmAction } from '@/lib/confirmAction';
 
 const inr = (n: number) => `₹${(Number.isFinite(n) ? n : 0).toLocaleString('en-IN')}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayStr();
 const out = (s: DairySettlement) => Math.max(0, +(s.netPayable - s.amountPaid).toFixed(2));
 
 function SettlementCard({ s }: { s: DairySettlement }) {

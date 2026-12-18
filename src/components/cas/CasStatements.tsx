@@ -4,6 +4,7 @@
  * SAME trial balance / trading / P&L / balance-sheet rules the app's own statements use (RULE 2),
  * and each statement shows whether it ties to the app's own figure.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { withTradingParents } from '@/lib/tradingAccount';
@@ -112,7 +113,7 @@ export function CasStatements({ hi }: { hi: boolean }) {
   const fyEnd = `20${(society.financialYear || '').split('-')[1]}-03-31`;
   // Annexure I is monthly: default = the latest month of the FY that has started.
   const months = useMemo(() => fyMonths(society.financialYear), [society.financialYear]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   const [tbMonth, setTbMonth] = useState(() => (months.filter((m) => m.from <= today).pop() ?? months[months.length - 1])?.key ?? '');
 
   const data = useMemo(() => {

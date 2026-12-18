@@ -1621,6 +1621,15 @@ function postVoucherMessage(code, raw) {
   return en ? `The cloud refused the voucher \u2014 ${raw ?? "unknown error"}` : `Cloud \u0928\u0947 \u0935\u093E\u0909\u091A\u0930 \u092E\u0928\u093E \u0915\u093F\u092F\u093E \u2014 ${raw ?? "unknown error"}`;
 }
 
+// src/lib/dateUtils.ts
+function todayStr() {
+  const now = /* @__PURE__ */ new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 // src/lib/rules/incomeTax.ts
 var FY_2024_25 = {
   fy: "FY 2024-25",
@@ -1678,7 +1687,7 @@ function resolveTaxBasis(asOf) {
 
 // src/lib/tdsProjection.ts
 var r0 = (n) => Math.round(n);
-var todayIso = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+var todayIso = () => todayStr();
 function slabTax(taxable, slabs) {
   let tax = 0, prev = 0;
   for (const [limit, rate] of slabs) {

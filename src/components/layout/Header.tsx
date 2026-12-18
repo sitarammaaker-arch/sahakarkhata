@@ -50,7 +50,7 @@ export const Header: React.FC<HeaderProps> = ({ sidebarCollapsed, onMobileMenuTo
   const cancelledVouchers = vouchers.filter(v => v.isDeleted);
   // ECR-13: statutory deadlines needing attention (overdue + due-soon, unfiled).
   const complianceAlerts = useMemo(() => {
-    const asOf = new Date().toISOString().split('T')[0];
+    const asOf = todayStr();
     const items = buildComplianceCalendar(asOf, {
       hasEmployees: (employees || []).some(e => e.status === 'active'),
       tan: !!society.tan?.trim(),

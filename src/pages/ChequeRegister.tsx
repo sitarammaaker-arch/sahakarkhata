@@ -21,12 +21,12 @@ import { PrintButton, PrintHeader } from '@/components/ReportPrint';
 import { buildChequeRegister, type ChequeRow } from '@/lib/chequeRegister';
 import { getBankAccountIds } from '@/lib/storage';
 import { societyFyStart } from '@/lib/fyPeriod';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
 import { generateChequeRegisterPDF } from '@/lib/pdfLazy';
 
 const ALL = '__all';
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 
 export default function ChequeRegister() {
   const { society, vouchers, accounts, matchesActiveBranch } = useData();

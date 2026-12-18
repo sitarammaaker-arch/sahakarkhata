@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useLabourData } from '@/contexts/LabourDataContext';
@@ -9,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FileText, Printer } from 'lucide-react';
 
-const thisMonth = new Date().toISOString().slice(0, 7);
+const thisMonth = () => todayStr().slice(0, 7);
 
 export default function WageRegister() {
   const { workOrders, musterEntries, members, society } = useData();

@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import React, { useState, useRef } from 'react';
 import { loadXlsx } from '@/lib/exportUtils';
 import { useData } from '@/contexts/DataContext';
@@ -253,7 +254,7 @@ const UniversalImporter: React.FC = () => {
       const headers = parsed[0].map(h => h.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z_]/g, ''));
       // Old / new member per row — from the SAME plan handleMemberImport posts (RULE 2), so the preview
       // never promises a receipt the import will not make.
-      const planOpts = { financialYear: society.financialYear, today: new Date().toISOString().split('T')[0], bankAccountId: defaultBankAccountId(accounts) || null };
+      const planOpts = { financialYear: society.financialYear, today: todayStr(), bankAccountId: defaultBankAccountId(accounts) || null };
       setMemberPreview(buildPreviewFromParsed(parsed, headers, validateMemberRow).map(r => {
         if (r.status !== 'ok') return r;
         const plan = planJoiningReceipts({
@@ -292,7 +293,7 @@ const UniversalImporter: React.FC = () => {
     let skipped = 0;
     // Same rule addMember applies per member (joiningReceipts) — collected for ONE summary instead of a toast per row.
     const plans: JoiningReceiptPlan[] = [];
-    const planOpts = { financialYear: society.financialYear, today: new Date().toISOString().split('T')[0], bankAccountId: defaultBankAccountId(accounts) || null };
+    const planOpts = { financialYear: society.financialYear, today: todayStr(), bankAccountId: defaultBankAccountId(accounts) || null };
     // Member-audit M1 (D6): a member number already in the society OR earlier in this same file is skipped —
     // `members` is a snapshot from before the loop, so in-file repeats used to slip through as two members.
     const seen = new Set(members.map(m => m.memberId.trim().toLowerCase()));
@@ -315,7 +316,7 @@ const UniversalImporter: React.FC = () => {
         shareCapital: parseImportNumber(row.data.share_capital) || 0,
         admissionFee: parseImportNumber(row.data.admission_fee) || 0,
         memberType: ((['nominal', 'associate'] as string[]).includes(row.data.member_type?.toLowerCase()) ? row.data.member_type.toLowerCase() : 'member') as Member['memberType'],
-        joinDate: row.data.join_date?.trim() || new Date().toISOString().split('T')[0],
+        joinDate: row.data.join_date?.trim() || todayStr(),
         status: (row.data.status?.toLowerCase() === 'inactive' ? 'inactive' : 'active') as Member['status'],
         shareCount: parseImportNumber(row.data.share_count) || undefined,
         shareFaceValue: parseImportNumber(row.data.share_face_value) || undefined,

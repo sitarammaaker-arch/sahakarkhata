@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useMemo } from 'react';
 import { useDairyData } from '@/contexts/DairyDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -28,7 +29,7 @@ export default function RateCharts() {
   const hi = language === 'hi';
 
   const [name, setName] = useState('');
-  const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10));
+  const [effectiveFrom, setEffectiveFrom] = useState(todayStr());
   const [season, setSeason] = useState('');
   const [fatCsv, setFatCsv] = useState('3.0,3.5,4.0,4.5,5.0,5.5,6.0');
   const [snfCsv, setSnfCsv] = useState('8.0,8.3,8.5,8.7,9.0');
