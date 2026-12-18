@@ -483,6 +483,7 @@
     "test:posting-readiness": "node scripts/test-posting-readiness.mjs",
     "test:posting-flag-batch": "node scripts/test-posting-flag-batch.mjs",
     "test:cancel-stale-tab": "node scripts/test-cancel-stale-tab.mjs",
+    "test:last-admin-guard": "node scripts/test-last-admin-guard.mjs",
     "test:year-end-locks-ui": "node scripts/test-year-end-locks-ui.mjs",
     "test:fy-rollover-client": "node scripts/test-fy-rollover-client.mjs",
     "test:sales-return-account": "node scripts/test-sales-return-account.mjs",

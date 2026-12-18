@@ -127,6 +127,7 @@ applied_migration 205
 applied_migration 206
 applied_migration 207
 applied_migration 208
+applied_migration 209
 column _member_ref_backup.id bigint not null default nextval('_member_ref_backup_id_seq'::regclass)
 column _member_ref_backup.old_member_id text not null
 column _member_ref_backup.row_id text not null
@@ -2784,6 +2785,7 @@ execute get_current_society_id() anon,authenticated
 execute get_current_user_role() anon,authenticated
 execute get_error_log(p_limit integer) authenticated
 execute get_society_user_counts() authenticated
+execute guard_last_admin()
 execute increment_blog_view(p_slug text) anon,authenticated
 execute is_platform_admin() authenticated
 execute is_society_admin(p_society_id text) anon,authenticated
@@ -2869,6 +2871,7 @@ execute tg_payroll_role_for_new_account()
 execute tg_posting_service_for_new_society()
 execute tg_refuse_group_account_leg()
 execute tg_require_plan_payroll()
+execute unlock_fy_single_admin(p_reason text) authenticated
 execute unsubscribe_by_token(p_token text) anon,authenticated
 execute update_society_subscription(p_society_id text, p_plan text, p_plan_expires_at timestamp with time zone, p_is_locked boolean, p_notes text) authenticated
 execute update_stock_document(p_kind text, p_id text, p_doc jsonb, p_voucher jsonb, p_lines jsonb, p_event jsonb, p_movements jsonb, p_reason text, p_by text) authenticated
@@ -2986,6 +2989,7 @@ function get_current_society_id() returns text security definer set search_path=
 function get_current_user_role() returns text security definer set search_path="" volatility=s body_md5=0efcd8d46a9235d5d916bbfcd437352c
 function get_error_log(p_limit integer) returns TABLE(id text, created_at timestamp with time zone, source text, message text, url text, society_id text, actor_name text) security definer set search_path=public, extensions volatility=v body_md5=bd4c8038ea7c40659e630f98064e9a36
 function get_society_user_counts() returns TABLE(society_id text, user_count bigint) security definer set search_path=public, extensions volatility=v body_md5=101c5524d42550eb41d4feb886b3092e
+function guard_last_admin() returns trigger security definer set search_path="" volatility=v body_md5=a46b935d4b3f6250ea630a23faa8eaa8
 function increment_blog_view(p_slug text) returns bigint security definer set search_path=public volatility=v body_md5=535500434adeb7908452008968cb128e
 function is_platform_admin() returns boolean security definer set search_path=public, extensions volatility=s body_md5=8ec77578a7a27a02d09ccc1e073ff98d
 function is_society_admin(p_society_id text) returns boolean security definer set search_path=public volatility=s body_md5=2a9102af0a94e468e3baabd5af93f815
@@ -3071,6 +3075,7 @@ function tg_payroll_role_for_new_account() returns trigger security definer set 
 function tg_posting_service_for_new_society() returns trigger security definer set search_path=public volatility=v body_md5=9c33faa7bfd3412a9aaab63e0be5b9bc
 function tg_refuse_group_account_leg() returns trigger security definer set search_path=public volatility=v body_md5=215312dc768e74f0df39f09ab27d0384
 function tg_require_plan_payroll() returns trigger security definer set search_path=public, extensions volatility=v body_md5=3165438d22eea76aadb99cc7b8f82740
+function unlock_fy_single_admin(p_reason text) returns jsonb security definer set search_path="" volatility=v body_md5=7b089fe2b82c3e9cbfde012b2ec46f6c
 function unsubscribe_by_token(p_token text) returns jsonb security definer set search_path=public volatility=v body_md5=c5cb2f7a76c0ccf01ad7020a79fa6708
 function update_society_subscription(p_society_id text, p_plan text, p_plan_expires_at timestamp with time zone, p_is_locked boolean, p_notes text) returns void security definer set search_path=public, extensions volatility=v body_md5=dcfae794703cca726c6b98ad85bceed6
 function update_stock_document(p_kind text, p_id text, p_doc jsonb, p_voucher jsonb, p_lines jsonb, p_event jsonb, p_movements jsonb, p_reason text, p_by text) returns jsonb security definer set search_path="" volatility=v body_md5=62cb2a9d2066c12b1d218fddf50b9573
@@ -4389,6 +4394,7 @@ trigger CREATE TRIGGER s4_refuse_direct_write BEFORE INSERT OR DELETE OR UPDATE 
 trigger CREATE TRIGGER salary_slip_refuse_if_payroll_run BEFORE INSERT OR UPDATE OF month ON public.salary_records FOR EACH ROW EXECUTE FUNCTION _salary_slip_refuse_if_payroll_run()
 trigger CREATE TRIGGER trg_financial_year_for_new_society AFTER INSERT OR UPDATE OF "financialYear" ON public.society_settings FOR EACH ROW EXECUTE FUNCTION tg_financial_year_for_new_society()
 trigger CREATE TRIGGER trg_force_blank_su_password BEFORE INSERT OR UPDATE ON public.society_users FOR EACH ROW EXECUTE FUNCTION force_blank_society_user_password()
+trigger CREATE TRIGGER trg_guard_last_admin BEFORE DELETE OR UPDATE ON public.society_users FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION guard_last_admin()
 trigger CREATE TRIGGER trg_invoice_partner_commission AFTER INSERT ON public.invoices FOR EACH ROW EXECUTE FUNCTION tg_invoice_partner_commission()
 trigger CREATE TRIGGER trg_new_society_trial AFTER INSERT ON public.societies FOR EACH ROW EXECUTE FUNCTION tg_new_society_trial()
 trigger CREATE TRIGGER trg_notify_fy_unlock AFTER UPDATE ON public.society_settings FOR EACH ROW EXECUTE FUNCTION tg_notify_fy_unlock()

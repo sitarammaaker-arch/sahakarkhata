@@ -36,8 +36,9 @@ import type { SocietyType, VoucherType } from '@/types';
 import { accountCode } from '@/lib/accountCode';
 import { fyStartFromLabel, societyFyStart } from '@/lib/fyPeriod';
 import { fmtDate } from '@/lib/dateUtils';
-import { confirmAction } from '@/lib/confirmAction';
+import { confirmAction, promptAction } from '@/lib/confirmAction';
 import { reportStatus } from '@/lib/reports/reportStatus';
+import { supabase } from '@/lib/supabase';
 
 const SocietySetup: React.FC = () => {
   const { t, language } = useLanguage();
@@ -53,6 +54,17 @@ const SocietySetup: React.FC = () => {
   const periodLockEffective = !!society.periodLockDate && society.periodLockDate >= (earliestVoucherDate ?? societyFyStart(society) ?? '');
   // The year-end steps are offered only after 31 March of the current year.
   const { yearEnded, fyEnd } = reportStatus(society);
+  // How many active admins there are decides who can undo a year lock: with one, that admin alone (with a reason);
+  // with two or more, a different admin approves. Unknown (not loaded / refused) ⇒ the two-admin flow.
+  const [activeAdmins, setActiveAdmins] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const sid = user?.societyId;
+    if (!sid || user?.role !== 'admin') return;
+    let live = true;
+    supabase.from('society_users').select('id').eq('society_id', sid).eq('role', 'admin').eq('is_active', true)
+      .then(({ data, error }) => { if (live && !error && data) setActiveAdmins(data.length); }, () => { /* stays unknown */ });
+    return () => { live = false; };
+  }, [user?.societyId, user?.role]);
   // T-23: the board resolution that authorizes the FY close (only used when the tenant requires it).
   const [brRef, setBrRef] = useState('');
   const [brDate, setBrDate] = useState('');
@@ -245,12 +257,12 @@ const SocietySetup: React.FC = () => {
   // T-23: the close now goes through closeFinancialYear — which, when the tenant requires it,
   // demands a recorded board resolution. Flag off ⇒ it locks exactly as before.
   const handleLockFY = async () => {
-    // One click used to lock the whole society, and only a SECOND admin can undo it — ask first, and say so.
+    // One click used to lock the whole society — ask first, and say what undoing it takes.
     if (!(await confirmAction({
       title: language === 'hi' ? `वित्तीय वर्ष ${society.financialYear} लॉक करें?` : `Lock FY ${society.financialYear}?`,
       description: language === 'hi'
-        ? 'लॉक के बाद समिति में कोई एंट्री या बदलाव नहीं होगा, जब तक नया वर्ष शुरू न करें। लॉक खोलने के लिए किसी दूसरे admin की मंज़ूरी चाहिए — समिति में एक ही admin है तो लॉक खुल नहीं पाएगा।'
-        : 'After locking, the society takes no entries or changes until you start the new year. Unlocking needs approval from a different admin — with only one admin, it cannot be unlocked.',
+        ? 'लॉक के बाद समिति में कोई एंट्री या बदलाव नहीं होगा, जब तक नया वर्ष शुरू न करें। ' + (activeAdmins === 1 ? 'लॉक खोलने के लिए कारण लिखना होगा, जो रिकॉर्ड में दर्ज होगा।' : 'लॉक खोलने के लिए किसी दूसरे admin की मंज़ूरी चाहिए।')
+        : 'After locking, the society takes no entries or changes until you start the new year. ' + (activeAdmins === 1 ? 'Unlocking needs a written reason, which is kept on record.' : 'Unlocking needs approval from a different admin.'),
       confirmLabel: language === 'hi' ? 'हाँ, लॉक करें' : 'Yes, lock',
     }))) return;
     const locked = closeFinancialYear({
@@ -260,6 +272,47 @@ const SocietySetup: React.FC = () => {
     });
     if (!locked) return;   // refused — closeFinancialYear already explained why
     toast({ title: language === 'hi' ? `FY ${society.financialYear} लॉक किया गया` : `FY ${society.financialYear} Locked`, description: language === 'hi' ? 'अब इस वर्ष में कोई नई एंट्री नहीं हो सकती।' : 'No new vouchers can be added to this financial year.' });
+  };
+  // One-admin society: nobody else can approve, so this admin unlocks with a reason. The server re-counts the admins,
+  // unlocks and writes the audit row in one transaction (migration 209) — the screen changes only after it answers.
+  const [unlocking, setUnlocking] = useState(false);
+  const handleSelfUnlock = async () => {
+    const hiL = language === 'hi';
+    const reason = await promptAction({
+      title: hiL ? `वित्तीय वर्ष ${society.financialYear} का लॉक खोलें?` : `Unlock FY ${society.financialYear}?`,
+      description: hiL ? 'समिति में एक ही admin है, इसलिए दूसरे की मंज़ूरी नहीं चाहिए। कारण और आपका नाम ऑडिट रिकॉर्ड में दर्ज होगा।' : 'The society has only one admin, so no second approval is needed. The reason and your name go on the audit record.',
+      label: hiL ? 'कारण (कम से कम 5 अक्षर)' : 'Reason (at least 5 characters)',
+      requireValue: true,
+      confirmLabel: hiL ? 'लॉक खोलें' : 'Unlock',
+    });
+    if (reason === null) return;
+    if (reason.trim().length < 5) {
+      toast({ title: hiL ? 'कारण थोड़ा और लिखें' : 'Write a fuller reason', description: hiL ? 'लॉक नहीं खुला — कम से कम 5 अक्षर का कारण चाहिए।' : 'Not unlocked — the reason needs at least 5 characters.', variant: 'destructive', duration: 10000 });
+      return;
+    }
+    setUnlocking(true);
+    let msg: string | null;
+    try {
+      const { error } = await supabase.rpc('unlock_fy_single_admin', { p_reason: reason.trim() });
+      msg = error ? error.message : null;
+    } catch (e) {
+      msg = e instanceof Error ? e.message : 'network';
+    }
+    setUnlocking(false);
+    if (msg !== null && !/unlock_fy:not_locked/.test(msg)) {   // already unlocked on the server ⇒ just bring the screen in step
+      if (/second_admin_exists/.test(msg)) setActiveAdmins(2);
+      toast({
+        title: hiL ? 'लॉक नहीं खुला' : 'Not unlocked',
+        description: /second_admin_exists/.test(msg)
+          ? (hiL ? 'समिति में अब एक से ज़्यादा चालू admin हैं — "अनलॉक अनुरोध" करें, दूसरा admin मंज़ूर करेगा।' : 'The society now has more than one active admin — request the unlock and let the other admin approve it.')
+          : (hiL ? `सर्वर ने लॉक नहीं खोला, कुछ नहीं बदला। (${msg})` : `The server did not unlock the year; nothing changed. (${msg})`),
+        variant: 'destructive', duration: 12000,
+      });
+      return;
+    }
+    updateSociety({ fyLocked: false, fyLockedAt: undefined, fyLockedBy: undefined, fyUnlockRequestedBy: undefined, fyUnlockRequestedAt: undefined }, {
+      onSaved: () => toast({ title: hiL ? 'वित्तीय वर्ष अनलॉक किया गया' : 'Financial Year Unlocked', description: hiL ? 'अब नई एंट्रियां हो सकती हैं। कारण ऑडिट रिकॉर्ड में दर्ज है।' : 'New entries are allowed again. The reason is on the audit record.' }),
+    });
   };
   const handleRequestUnlock = () => {
     updateSociety({ fyUnlockRequestedBy: user?.email || '', fyUnlockRequestedAt: new Date().toISOString().split('T')[0] });
@@ -972,7 +1025,12 @@ const SocietySetup: React.FC = () => {
                             <Lock className="h-4 w-4" />{language === 'hi' ? 'FY लॉक करें' : 'Lock FY'}
                           </Button>
                         ) : (() => {
-                          const act = unlockAction({ locked: true, requestedBy: society.fyUnlockRequestedBy }, user?.email || '');
+                          const act = unlockAction({ locked: true, requestedBy: society.fyUnlockRequestedBy, activeAdmins }, user?.email || '');
+                          if (act === 'self') return (
+                            <Button variant="outline" size="sm" className="gap-2" onClick={handleSelfUnlock} disabled={unlocking}>
+                              <Unlock className="h-4 w-4" />{language === 'hi' ? 'लॉक खोलें' : 'Unlock'}
+                            </Button>
+                          );
                           if (act === 'request') return (
                             <Button variant="outline" size="sm" className="gap-2" onClick={handleRequestUnlock}>
                               <Unlock className="h-4 w-4" />{language === 'hi' ? 'अनलॉक अनुरोध करें' : 'Request unlock'}
