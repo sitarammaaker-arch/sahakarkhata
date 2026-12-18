@@ -30,6 +30,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { FileText, ArrowDownLeft, ArrowUpRight, RefreshCw, Save, X, Trash2, CheckCircle, EyeOff, Eye, Pencil, Printer, Zap, Settings2, ArrowLeft, ArrowLeftRight, Search, FileSpreadsheet, Download, HandCoins } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import BillWiseSettlement from '@/components/BillWiseSettlement';
+import AdvanceAdjust from '@/components/AdvanceAdjust';
+import { useConsumerData } from '@/contexts/ConsumerDataContext';
 import { generateVoucherPDF, pdfNow } from '@/lib/pdfLazy';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
 import { cn } from '@/lib/utils';
@@ -108,7 +110,8 @@ const Vouchers: React.FC = () => {
   });
   const [selectedTemplate, setSelectedTemplate] = useState<typeof VOUCHER_TEMPLATES[0] | null>(null);
   // Bill-wise settlement (Tally "Against Reference") opened inline within the voucher screen.
-  const [billWiseMode, setBillWiseMode] = useState<'receive' | 'pay' | null>(null);
+  const [billWiseMode, setBillWiseMode] = useState<'receive' | 'pay' | 'advance-in' | 'advance-out' | 'adjust' | null>(null);
+  const { advanceAdjustments } = useConsumerData();
 
   // Retired pages land here (2026-10-09). Compound Voucher: /compound-voucher and F4 now land
   // here as /vouchers?mode=expert&type=journal — the Expert form does everything it did (N Dr + N Cr lines) and more.
@@ -128,6 +131,7 @@ const Vouchers: React.FC = () => {
     // they land here as ?billwise=receive|pay and open "ग्राहक से वसूली" / "आपूर्तिकर्ता को भुगतान" directly.
     const bw = searchParams.get('billwise');
     if (bw === 'receive' || bw === 'pay') { setActiveTab('entry'); setBillWiseMode(bw); }
+    if (bw === 'advance-in' || bw === 'advance-out' || bw === 'adjust') { setActiveTab('entry'); setBillWiseMode(bw); }
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const switchMode = (mode: EntryMode) => {
@@ -862,6 +866,17 @@ const Vouchers: React.FC = () => {
           <span className="text-3xl">💵</span>
           <span className="text-sm font-medium text-foreground leading-tight">{language === 'hi' ? 'आपूर्तिकर्ता को भुगतान' : 'Pay Supplier'}</span>
         </button>
+        {([
+          ['advance-in', '📥', 'अग्रिम लिया (ग्राहक)', 'Advance received'],
+          ['advance-out', '📤', 'अग्रिम दिया (आपूर्तिकर्ता)', 'Advance paid'],
+          ['adjust', '🔗', 'अग्रिम बिल में लगाएँ / लौटाएँ', 'Apply / return an advance'],
+        ] as const).map(([mode, icon, labelHi, labelEn]) => (
+          <button key={mode} onClick={() => setBillWiseMode(mode)}
+            className="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-transparent bg-primary/5 hover:border-primary/30 hover:bg-primary/10 transition-all text-center">
+            <span className="text-3xl">{icon}</span>
+            <span className="text-sm font-medium text-foreground leading-tight">{language === 'hi' ? labelHi : labelEn}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -870,7 +885,7 @@ const Vouchers: React.FC = () => {
       <Button variant="outline" size="sm" className="gap-2" onClick={() => setBillWiseMode(null)}>
         <ArrowLeft className="h-4 w-4" /> {language === 'hi' ? 'वापस' : 'Back'}
       </Button>
-      <BillWiseSettlement mode={billWiseMode} compact onDone={() => { setBillWiseMode(null); setActiveTab('list'); }} />
+      {billWiseMode === 'adjust' ? <AdvanceAdjust /> : <BillWiseSettlement key={billWiseMode} mode={billWiseMode === 'receive' || billWiseMode === 'advance-in' ? 'receive' : 'pay'} advanceOnly={billWiseMode === 'advance-in' || billWiseMode === 'advance-out'} compact onDone={() => { setBillWiseMode(null); setActiveTab('list'); }} />}
     </div>
   );
 
@@ -1843,6 +1858,14 @@ const Vouchers: React.FC = () => {
               parent doesn't exist), this is a duplicate/orphan and is safe to cancel here. */}
           {cancelId && (() => {
             const v = vouchers.find(x => x.id === cancelId);
+            const paidBills = advanceAdjustments.filter(a => !a.isDeleted && a.voucherId === cancelId);
+            if (paidBills.length > 0) return (
+              <div className="mx-4 mb-2 p-3 bg-orange-50 border border-orange-300 rounded text-sm text-orange-800">
+                ⚠️ {language === 'hi'
+                  ? `इस अग्रिम से ये बिल चुके हैं: ${paidBills.map(a => a.billNo).join(', ')}। रद्द करने पर ये फिर बकाया दिखेंगे।`
+                  : `This advance paid these bills: ${paidBills.map(a => a.billNo).join(', ')}. If you cancel it, they will show as due again.`}
+              </div>
+            );
             if (v?.refType === 'purchase') {
               const parent = purchases.find(p => p.id === v.refId);
               const isActive = parent && parent.voucherId === v.id;

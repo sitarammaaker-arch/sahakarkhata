@@ -98,7 +98,7 @@ ok(/handlePrintVoucher\(v\.id, 'file'\)/.test(vouchers), 'Vouchers: PDF built on
 const saleMgmt = src('src/pages/SaleManagement.tsx');
 ok((saleMgmt.match(/<WhatsAppShareButton/g) || []).length === 2, 'SaleManagement: row + view dialog');
 ok(/handleDownloadInvoice\(sale, 'file'\)/.test(saleMgmt), 'SaleManagement: PDF built on demand');
-ok(/getBillReceivedMap\(vouchers\)/.test(saleMgmt), 'SaleManagement: balance from the Bills Outstanding map');
+ok(/getBillReceivedMap\(billVouchers\)/.test(saleMgmt), 'SaleManagement: balance from the Bills Outstanding map');
 ok(/sale\.paymentMode === 'credit' && !sale\.memberId/.test(saleMgmt), 'SaleManagement: no bill balance for member store credit');
 const m360 = src('src/pages/Member360.tsx');
 ok(/memberAccountMessage\(/.test(m360) && /<WhatsAppShareButton/.test(m360), 'Member360 wired');

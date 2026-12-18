@@ -19,7 +19,7 @@ import { voucherRefusedToast, inFlightToast } from '@/lib/voucherRefused';
 import { useLatest } from '@/hooks/useLatest';
 import { useInFlight } from '@/hooks/useInFlight';
 import { resolveDiscountReceivedAccountId } from '@/lib/invoiceAdjustments';
-import { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { findVoucherOwner, figureAfterCancel, type OwnerGroup } from '@/lib/voucherOwnership';
 import { refuseIfWriteBlocked } from '@/lib/connectivity/writeBlock';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,6 +27,9 @@ import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
 import { fetchAllPaged } from '@/lib/supabasePaging';
+import { ADVANCE_REFUND_REF, drawFromAdvances, getOpenAdvances, refundOfAdvance, withAdvancesApplied, type BillSide } from '@/lib/advances';
+import { getPurchaseReturnedMap, getSaleReturnedMap } from '@/lib/billUtils';
+import { postVoucherErrorCode, postVoucherMessage } from '@/lib/ledger/postVoucherMessages';
 import { unlessEmpty } from '@/lib/emptyTables';
 import { applyLoadsTogether } from '@/lib/batchedLoads';
 import { resolveJurisdiction } from '@/lib/jurisdiction';
@@ -52,7 +55,7 @@ import { getBankAccountIds, defaultBankAccountId } from '@/lib/storage';
 import { salesReturnCreditAccountId } from '@/lib/consumer/salesReturnAccount';
 import { usesCombinedGst, voucherRcmAccountId } from '@/lib/accounting/gstLedgers';
 import { isUniqueViolation, nextDocSeq, MAX_RENUMBER_RETRIES } from '@/lib/dbRetry';
-import type { ConsumerPrice, ConsumerPriceTier, Voucher, PatronageRun, PurchaseOrder, PurchaseOrderItem, Purchase, SalesReturn, SalesReturnItem, SalesReturnRefund, PurchaseReturn, PurchaseReturnItem, PurchaseReturnRefund } from '@/types';
+import type { BillAdvanceAdjustment, ConsumerPrice, ConsumerPriceTier, Voucher, PatronageRun, PurchaseOrder, PurchaseOrderItem, Purchase, SalesReturn, SalesReturnItem, SalesReturnRefund, PurchaseReturn, PurchaseReturnItem, PurchaseReturnRefund } from '@/types';
 
 const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -117,12 +120,22 @@ interface ConsumerDataContextValue {
   addPurchaseReturn: (data: { originalPurchaseId: string; items: PurchaseReturnItem[]; refundMode: PurchaseReturnRefund; bankAccountId?: string; date: string }) => PurchaseReturn | null;
   updatePurchaseReturn: (id: string, data: { originalPurchaseId: string; items: PurchaseReturnItem[]; refundMode: PurchaseReturnRefund; bankAccountId?: string; date: string }) => PurchaseReturn | null;
   deletePurchaseReturn: (id: string) => void;
+
+  // Advances set against later bills (migration 210) — customers and suppliers.
+  advanceAdjustments: BillAdvanceAdjustment[];
+  /** The vouchers with applied / returned advances folded in. EVERY bill balance and advance figure reads this, not `vouchers`. */
+  billVouchers: Voucher[];
+  /** Set a party's advances against its bills, oldest advance first. Nothing changes on screen until the server has agreed. */
+  applyAdvance: (data: { side: BillSide; partyId: string; bills: { billId: string; amount: number }[] }) => Promise<boolean>;
+  removeAdvanceAdjustment: (id: string, reason: string) => Promise<boolean>;
+  /** Advance money returned: to a customer (payment), or by a supplier (receipt). Posts a real voucher. */
+  refundAdvance: (data: { side: BillSide; partyId: string; amount: number; date: string; mode: 'cash' | 'bank'; bankAccountId?: string; narration?: string }) => Voucher | null;
 }
 
 const ConsumerDataContext = createContext<ConsumerDataContextValue | null>(null);
 
 export function ConsumerProvider({ children }: { children: ReactNode }) {
-  const { society, accounts, addAccount, vouchers, sales, members, addVoucher, cancelVoucher, updateMember, addPurchase, deletePurchase, addStockMovement, purchases, suppliers, stockItems, registerVoucherOwner, registerVoucherCancelFollower, gstLegs, knownEmptyTables } = useData();
+  const { society, accounts, addAccount, vouchers, sales, members, addVoucher, cancelVoucher, updateMember, addPurchase, deletePurchase, addStockMovement, purchases, suppliers, customers, stockItems, registerVoucherOwner, registerVoucherCancelFollower, gstLegs, knownEmptyTables } = useData();
   const { user } = useAuth();
   const { toast } = useToast();
   const societyId = user?.societyId || 'SOC001';
@@ -201,6 +214,12 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
   const activeReturns = salesReturns.filter(r => !r.isDeleted);
 
   const [purchaseReturns, setPurchaseReturnsState] = useState<PurchaseReturn[]>(() => storage.getPurchaseReturns());
+
+  const [advanceAdjustments, setAdvanceAdjustments] = useState<BillAdvanceAdjustment[]>([]);
+  const billVouchers = useMemo(() => withAdvancesApplied({
+    vouchers, adjustments: advanceAdjustments, sales, purchases,
+    saleReturned: getSaleReturnedMap(salesReturns), purchaseReturned: getPurchaseReturnedMap(purchaseReturns),
+  }), [vouchers, advanceAdjustments, sales, purchases, salesReturns, purchaseReturns]);
 
   const memberRecoveries = vouchers.filter(v => v.refType === RECOVERY_REF);
   const recoveryRows: RecoveryRow[] = memberRecoveries.map(v => ({ memberId: v.memberId, amount: v.amount, isDeleted: v.isDeleted }));
@@ -383,6 +402,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
       setPurchaseReturnsState([]);
       setPatronageRunsState([]);
       setPOState([]);
+      setAdvanceAdjustments([]);
       return;
     }
     const empty = knownEmptyTables(sid);   // S2: one shared call; known-empty tables are not fetched
@@ -392,6 +412,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
       [unlessEmpty(empty, 'purchase_returns', () => fetchAllPaged<PurchaseReturn>('purchase_returns', sid)), setPurchaseReturnsState, storage.getPurchaseReturns],
       [unlessEmpty(empty, 'consumer_patronage_runs', () => fetchAllPaged<PatronageRun>('consumer_patronage_runs', sid)), setPatronageRunsState, storage.getConsumerPatronageRuns],
       [unlessEmpty(empty, 'consumer_purchase_orders', () => fetchAllPaged<PurchaseOrder>('consumer_purchase_orders', sid)), setPOState, storage.getConsumerPurchaseOrders],
+      [unlessEmpty(empty, 'bill_advance_adjustments', () => fetchAllPaged<BillAdvanceAdjustment>('bill_advance_adjustments', sid)), setAdvanceAdjustments, () => []],
     ], 'consumer tables');
   }, [user?.societyId, knownEmptyTables]);
 
@@ -943,6 +964,77 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
     else reverseReturn();
   }, [purchaseReturns, guardFYLocked, cancelVoucher, addStockMovement, commitPurchaseReturn, user]);
 
+  // ── Advances set against bills (migration 210) ──────────────────────────────
+  // Not optimistic: the server decides (it alone can stop two people spending the same advance), then the screen
+  // takes the rows it returns — so local state can never hold an adjustment the database does not (RULE 1).
+  const advanceCall = useCallback(async (fn: 'apply_bill_advance' | 'remove_bill_advance', args: Record<string, unknown>, failTitle: string): Promise<boolean> => {
+    let message: string | null = null;
+    try {
+      const { data, error } = await supabase.rpc(fn, { ...args, p_by: user?.name || null } as never);
+      const rows: unknown = data;
+      if (!error && Array.isArray(rows)) { setAdvanceAdjustments(rows as BillAdvanceAdjustment[]); return true; }
+      message = error?.message ?? 'empty answer';
+    } catch (e) { message = e instanceof Error ? e.message : String(e); }
+    reportError('advance-adjust', message, { at: fn });
+    toastRef.current({ title: failTitle, description: postVoucherMessage(postVoucherErrorCode(message), message), variant: 'destructive', duration: 12000 });
+    return false;
+  }, [user?.name]);
+
+  const applyAdvance = useCallback(async (data: { side: BillSide; partyId: string; bills: { billId: string; amount: number }[] }): Promise<boolean> => {
+    if (guardFYLocked()) return false;
+    const failed = tr('अग्रिम बिल में नहीं लगा', 'Advance not applied');
+    const draws = drawFromAdvances(getOpenAdvances(billVouchers, data.side, data.partyId), data.bills.filter(b => b.amount > 0).map(b => ({ key: b.billId, amount: b.amount })));
+    if (!draws || draws.length === 0) {
+      toastRef.current({ title: failed, description: draws ? tr('किसी बिल के सामने रकम भरें।', 'Enter an amount against a bill.') : tr('रकम बचे हुए अग्रिम से ज़्यादा है।', 'The amount is more than the advance left.'), variant: 'destructive' });
+      return false;
+    }
+    const key = `advance:${data.side}:${data.partyId}`;
+    if (!inFlight.begin(key)) return false;
+    try {
+      return await advanceCall('apply_bill_advance', { p_rows: draws.map(d => ({ id: crypto.randomUUID(), side: data.side, voucherId: d.voucherId, billId: d.key, amount: d.amount })) }, failed);
+    } finally { inFlight.end(key); }
+  }, [billVouchers, guardFYLocked, advanceCall]);
+
+  const removeAdvanceAdjustment = useCallback(async (id: string, reason: string): Promise<boolean> => {
+    if (guardFYLocked()) return false;
+    return advanceCall('remove_bill_advance', { p_id: id, p_reason: reason }, tr('समायोजन नहीं हटा', 'Adjustment not removed'));
+  }, [guardFYLocked, advanceCall]);
+
+  const refundAdvance = useCallback((data: { side: BillSide; partyId: string; amount: number; date: string; mode: 'cash' | 'bank'; bankAccountId?: string; narration?: string }): Voucher | null => {
+    if (guardFYLocked()) return null;
+    const draws = drawFromAdvances(getOpenAdvances(billVouchers, data.side, data.partyId), [{ key: 'refund', amount: data.amount }]);
+    if (!(data.amount > 0) || !draws?.length) {
+      toastRef.current({ title: tr('अग्रिम वापसी दर्ज नहीं हुई', 'Advance refund not recorded'), description: tr('रकम शून्य से ज़्यादा और बचे हुए अग्रिम तक होनी चाहिए।', 'The amount must be above zero and within the advance left.'), variant: 'destructive' });
+      return null;
+    }
+    const out = data.side === 'sale';   // to a customer: money goes out; from a supplier: it comes in
+    const party = out ? customers.find(c => c.id === data.partyId) : suppliers.find(s => s.id === data.partyId);
+    const partyAcc = party?.accountId || (out ? storage.defaultDebtorsAccountId(accounts) : storage.defaultCreditorsAccountId(accounts));
+    const moneyAcc = data.mode === 'cash' ? '3301' : (data.bankAccountId || defaultBankAccountId(accounts));
+    const amount = round2(data.amount);
+    const [dr, cr] = out ? [partyAcc, moneyAcc] : [moneyAcc, partyAcc];
+    const v = addVoucher({
+      type: out ? 'payment' : 'receipt', date: data.date, debitAccountId: dr, creditAccountId: cr, amount,
+      narration: `${party?.name || ''} ${out ? 'को अग्रिम वापस किया' : 'से अग्रिम वापस मिला'}${data.narration?.trim() ? ' · ' + data.narration.trim() : ''}`,
+      refType: ADVANCE_REFUND_REF, refId: data.partyId, origin: 'manual',
+      billAllocations: draws.map(d => ({ method: 'refund' as const, sourceVoucherId: d.voucherId, amount: d.amount })),
+      lines: [{ id: crypto.randomUUID(), accountId: dr, type: 'Dr', amount }, { id: crypto.randomUUID(), accountId: cr, type: 'Cr', amount }],
+      createdBy: user?.name ?? 'System',
+    }, {
+      // Said only once the server has it; a refusal is toasted (and rolled back) by addVoucher itself.
+      onSaved: (sv) => toastRef.current({ title: out ? tr('✅ अग्रिम वापस किया', '✅ Advance returned') : tr('✅ अग्रिम वापस मिला', '✅ Advance received back'), description: `${party?.name || ''} — ₹${amount.toLocaleString('en-IN')} (${sv.voucherNo})` }),
+      onFailed: () => voucherRefused(tr('अग्रिम वापसी दर्ज नहीं हुई', 'Advance refund not recorded')),
+    });
+    return v?.id ? v : null;
+  }, [billVouchers, guardFYLocked, customers, suppliers, accounts, addVoucher, user?.name]);
+
+  // An advance that was (partly) returned cannot be cancelled while its refund stands.
+  const vouchersLatest = useLatest(vouchers);
+  useEffect(() => registerVoucherOwner('advance-refund', id => {
+    const refund = refundOfAdvance(vouchersLatest.current, id);
+    return refund ? tr(`अग्रिम वापसी ${refund.voucherNo}`, `Advance refund ${refund.voucherNo}`) : null;
+  }), [registerVoucherOwner, vouchersLatest]);
+
   // X-5 (audit 2026-11-17): a payment / collection voucher cancelled from the Vouchers page takes its amount back off
   // its document here (DataContext calls this only after the cloud CONFIRMED the cancel, and only for a direct cancel).
   const followFailedC = (what: string, msg: string) => {
@@ -972,6 +1064,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
       purchaseOrders, createPurchaseOrder, approvePurchaseOrder, receivePurchaseOrder, cancelPurchaseOrder, deletePurchaseOrder,
       salesReturns, addSalesReturn, updateSalesReturn, deleteSalesReturn,
       purchaseReturns, addPurchaseReturn, updatePurchaseReturn, deletePurchaseReturn,
+      advanceAdjustments, billVouchers, applyAdvance, removeAdvanceAdjustment, refundAdvance,
     }}>
       {children}
     </ConsumerDataContext.Provider>

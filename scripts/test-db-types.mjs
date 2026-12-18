@@ -35,10 +35,13 @@ ok(genCols.size > 100, `database.ts lists the public tables (${genCols.size})`);
 const onlyGen = [...genCols.keys()].filter((t) => !snapCols.has(t));
 const onlySnap = [...snapCols.keys()].filter((t) => !genCols.has(t));
 ok(onlyGen.length === 0 && onlySnap.length === 0, `same tables as the production snapshot — run npm run db:types after a migration (only in types: ${onlyGen.join(', ') || '-'}; only in snapshot: ${onlySnap.join(', ') || '-'})`);
+// A function whose only argument is a table's row (f(v vouchers)) is a PostgREST computed field; newer supabase CLIs
+// list it in that table's Row. It is not a column, and the snapshot records it as a function — so accept exactly those.
+const computed = new Set(snap.map((l) => l.match(/^function (\w+)\(\w+ (\w+)\) /)).filter(Boolean).map((m) => `${m[2]}.${m[1]}`));
 const colDiff = [];
 for (const [t, cols] of genCols) {
   const s = snapCols.get(t); if (!s) continue;
-  for (const c of cols) if (!s.has(c)) colDiff.push(`+${t}.${c}`);
+  for (const c of cols) if (!s.has(c) && !computed.has(`${t}.${c}`)) colDiff.push(`+${t}.${c}`);
   for (const c of s) if (!cols.has(c)) colDiff.push(`-${t}.${c}`);
 }
 ok(colDiff.length === 0, `same columns as the production snapshot (${colDiff.slice(0, 8).join(', ') || 'none'}${colDiff.length > 8 ? ' …' : ''})`);

@@ -60,7 +60,7 @@ for (const [name, file] of Object.entries(FILES)) {
   ok(/const voucherRefused = \(title: string\) => voucherRefusedToast\(toastRef\.current, title\);/.test(src), `${name}: a refused voucher says the record was not made either`);
   ok(/const inFlight = useInFlight\(\(\) => inFlightToast\(toastRef\.current\)\);/.test(src), `${name}: has the in-flight guard`);
 }
-ok(total === 27, `all 27 call sites are covered (found ${total})`);
+ok(total === 28, `all 28 call sites are covered (found ${total})`);
 
 // ── Updates in onSaved start from the CURRENT row ──
 {

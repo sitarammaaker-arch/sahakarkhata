@@ -128,6 +128,7 @@ applied_migration 206
 applied_migration 207
 applied_migration 208
 applied_migration 209
+applied_migration 210
 column _member_ref_backup.id bigint not null default nextval('_member_ref_backup_id_seq'::regclass)
 column _member_ref_backup.old_member_id text not null
 column _member_ref_backup.row_id text not null
@@ -256,6 +257,20 @@ column bank_reconciliations.unclearedDepositIds jsonb default '[]'::jsonb
 column bank_reconciliations.unclearedDepositsTotal numeric
 column bank_reconciliations.unclearedPaymentIds jsonb default '[]'::jsonb
 column bank_reconciliations.unclearedPaymentsTotal numeric
+column bill_advance_adjustments.amount numeric not null
+column bill_advance_adjustments.billId text not null
+column bill_advance_adjustments.billNo text
+column bill_advance_adjustments.createdAt timestamp with time zone not null default now()
+column bill_advance_adjustments.createdBy text
+column bill_advance_adjustments.deletedAt timestamp with time zone
+column bill_advance_adjustments.deletedBy text
+column bill_advance_adjustments.deletedReason text
+column bill_advance_adjustments.id text not null
+column bill_advance_adjustments.isDeleted boolean not null default false
+column bill_advance_adjustments.partyId text not null
+column bill_advance_adjustments.side text not null
+column bill_advance_adjustments.society_id text not null
+column bill_advance_adjustments.voucherId text not null
 column billing_seller.address text
 column billing_seller.gst_rate_pct numeric
 column billing_seller.gstin text
@@ -2362,6 +2377,9 @@ constraint assets.assets_pkey PRIMARY KEY (id)
 constraint audit_log.audit_log_pkey PRIMARY KEY (id)
 constraint audit_objections.audit_objections_pkey PRIMARY KEY (id)
 constraint bank_reconciliations.bank_reconciliations_pkey PRIMARY KEY (id)
+constraint bill_advance_adjustments.bill_advance_adjustments_amount_check CHECK ((amount > (0)::numeric))
+constraint bill_advance_adjustments.bill_advance_adjustments_pkey PRIMARY KEY (id)
+constraint bill_advance_adjustments.bill_advance_adjustments_side_check CHECK ((side = ANY (ARRAY['sale'::text, 'purchase'::text])))
 constraint billing_seller.billing_seller_gst_rate_pct_check CHECK (((gst_rate_pct IS NULL) OR ((gst_rate_pct >= (0)::numeric) AND (gst_rate_pct <= (28)::numeric))))
 constraint billing_seller.billing_seller_gstin_check CHECK (((gstin IS NULL) OR (gstin ~ '^[0-3][0-9][A-Z0-9]{13}$'::text)))
 constraint billing_seller.billing_seller_id_check CHECK (id)
@@ -2679,6 +2697,15 @@ constraint vouchers.vouchers_type_known CHECK (((type IS NOT NULL) AND (type = A
 constraint work_orders.work_orders_pkey PRIMARY KEY (id)
 constraint worker_advances.worker_advances_pkey PRIMARY KEY (id)
 constraint workers.workers_pkey PRIMARY KEY (id)
+execute _advance_left(p_sid text, p_voucher text)
+execute _bill_advance_login()
+execute _bill_allocs(v vouchers)
+execute _bill_changed_trim()
+execute _bill_owed(p_sid text, p_side text, p_bill text, p_party text)
+execute _bill_return_trim()
+execute _bill_voucher_after()
+execute _bill_voucher_amount_guard()
+execute _bill_voucher_counts(v vouchers)
 execute _cancel_voucher_core(p_sid text, p_id text, p_reason text, p_deleted_by text)
 execute _change_log_row()
 execute _fy_balances(p_sid text, p_as_of date)
@@ -2702,6 +2729,7 @@ execute _partner_norm_code(p text)
 execute _partner_norm_email(p text)
 execute _partner_norm_phone(p text)
 execute _partner_payout_calc(p_partner_id uuid, p_payout_date date, p_commission_ids bigint[])
+execute _refund_within_advance(p_sid text, p_voucher text)
 execute _refuse_log_rewrite()
 execute _refuse_system_voucher_change()
 execute _restore_leg_key(p_legs jsonb)
@@ -2710,6 +2738,7 @@ execute _s4_note_direct_write(p_society_id text, p_table text, p_op text, p_rows
 execute _s4_observe() anon,authenticated
 execute _s4_refuse_direct_write() anon,authenticated
 execute _salary_slip_refuse_if_payroll_run()
+execute _trim_bill_advances(p_sid text, p_side text, p_bill text, p_reason text)
 execute _voucher_flip_legs(p_lines jsonb)
 execute activate_order(p_order_id text, p_payment_id text, p_amount_paise bigint)
 execute admin_activate_subscription(p_society_id text, p_plan text, p_months integer) authenticated
@@ -2757,6 +2786,7 @@ execute app_totp_matches(p_secret text, p_code text, p_at bigint, p_window integ
 execute app_update_society_user_email(p_su_id text, p_new_email text) authenticated
 execute app_verify_mfa(p_email text, p_code text) authenticated
 execute app_verify_recovery(p_email text, p_code text) authenticated
+execute apply_bill_advance(p_rows jsonb, p_by text) authenticated
 execute approve_voucher(p_id text, p_lines jsonb, p_approved_by text) authenticated
 execute assign_missing_account_codes(p_society_id text, p_apply boolean)
 execute attach_referral_at_signup(p_society_id text, p_code text, p_source text) anon,authenticated
@@ -2849,6 +2879,7 @@ execute referral_code_check(p_code text) anon,authenticated
 execute refresh_subscription_status()
 execute register_society(p_society_id text, p_email text, p_password text, p_name text, p_society jsonb, p_settings jsonb, p_accounts jsonb) anon,authenticated
 execute reject_voucher(p_id text, p_reason text, p_rejected_by text) authenticated
+execute remove_bill_advance(p_id text, p_reason text, p_by text) authenticated
 execute request_email_verification(p_locale text) authenticated
 execute restore_commit(p_run uuid, p_chunks integer, p_mode text, p_manifest_hash text, p_revived jsonb) authenticated
 execute restore_stage(p_run uuid, p_seq integer, p_ops jsonb) authenticated
@@ -2883,6 +2914,15 @@ execute voucher_edit_capabilities() authenticated
 execute weekly_digest_counts(p_society_id text, p_day date)
 execute weekly_digest_targets(p_day date)
 execute withdraw_voucher(p_id text, p_reason text, p_deleted_by text) authenticated
+function _advance_left(p_sid text, p_voucher text) returns numeric security definer set search_path="" volatility=s body_md5=2fc687b69cec0612d38b98d186101c4a
+function _bill_advance_login() returns text security definer set search_path="" volatility=s body_md5=dfe0ab849659312600467a514191cac5
+function _bill_allocs(v vouchers) returns SETOF jsonb security invoker set search_path="" volatility=i body_md5=823fe01240c7ddac582538772889dcf7
+function _bill_changed_trim() returns trigger security definer set search_path="" volatility=v body_md5=949ebd11f43d366b2ebec6b9320223d6
+function _bill_owed(p_sid text, p_side text, p_bill text, p_party text) returns numeric security definer set search_path="" volatility=s body_md5=9adbff74db41e2a39602f23ea68418e7
+function _bill_return_trim() returns trigger security definer set search_path="" volatility=v body_md5=a98fb10df2046abc63cacfb6cd55fb0b
+function _bill_voucher_after() returns trigger security definer set search_path="" volatility=v body_md5=2648182598830cad68ea10fe7eff4174
+function _bill_voucher_amount_guard() returns trigger security definer set search_path="" volatility=v body_md5=9658d62f0c2b2306dfde4e0059754990
+function _bill_voucher_counts(v vouchers) returns boolean security invoker set search_path="" volatility=i body_md5=baa0dcba96b8bfedca098ff65ab3fd17
 function _cancel_voucher_core(p_sid text, p_id text, p_reason text, p_deleted_by text) returns jsonb security definer set search_path="" volatility=v body_md5=822d402e11c1a1a48a592aeed790bd22
 function _change_log_row() returns trigger security definer set search_path="" volatility=v body_md5=d1db304ab07ad0fe1127a9df871137ed
 function _fy_balances(p_sid text, p_as_of date) returns TABLE(account_id text, net bigint) security definer set search_path=public volatility=s body_md5=d12457e193eda26e9a96ada58fe6c148
@@ -2906,6 +2946,7 @@ function _partner_norm_code(p text) returns text security invoker set search_pat
 function _partner_norm_email(p text) returns text security invoker set search_path=public volatility=i body_md5=89712ebe38a04cb73a4f9b97e9776c93
 function _partner_norm_phone(p text) returns text security invoker set search_path=public volatility=i body_md5=0f8c18680198aff72f305149bdcd09a4
 function _partner_payout_calc(p_partner_id uuid, p_payout_date date, p_commission_ids bigint[]) returns jsonb security definer set search_path=public, extensions volatility=s body_md5=2f9ca3333f1f18c9cb8012dd89d5238b
+function _refund_within_advance(p_sid text, p_voucher text) returns boolean security definer set search_path="" volatility=s body_md5=b1d6b4527941f5657159c137b13b6b4f
 function _refuse_log_rewrite() returns trigger security invoker set search_path="" volatility=v body_md5=2a21ece9b602b871ce2f879743c6c92a
 function _refuse_system_voucher_change() returns trigger security definer set search_path=public volatility=v body_md5=24f784fa2a10869db6062a13c984576b
 function _restore_leg_key(p_legs jsonb) returns jsonb security invoker volatility=i body_md5=2cd0ba287f46209fb22df2c2d6d0dd09
@@ -2914,6 +2955,7 @@ function _s4_note_direct_write(p_society_id text, p_table text, p_op text, p_row
 function _s4_observe() returns trigger security invoker set search_path=public volatility=v body_md5=1f3204920331d945479c07d85d208cee
 function _s4_refuse_direct_write() returns trigger security invoker set search_path=public volatility=v body_md5=14b2395040c6b26f251d035513adb8a1
 function _salary_slip_refuse_if_payroll_run() returns trigger security definer set search_path=public volatility=v body_md5=112cebc2a95daa6ac1030de079f59ad9
+function _trim_bill_advances(p_sid text, p_side text, p_bill text, p_reason text) returns void security definer set search_path="" volatility=v body_md5=0db9d84a1410ff88378e5b393fc753e3
 function _voucher_flip_legs(p_lines jsonb) returns jsonb security invoker set search_path="" volatility=i body_md5=2c9a99c730421f423e75a0b31ec1b834
 function activate_order(p_order_id text, p_payment_id text, p_amount_paise bigint) returns jsonb security definer set search_path="" volatility=v body_md5=acb83848ac467ae39e8397d0532113e9
 function admin_activate_subscription(p_society_id text, p_plan text, p_months integer) returns void security definer set search_path=public, extensions volatility=v body_md5=438af936a8c9093c4874c93ff076f5cf
@@ -2961,6 +3003,7 @@ function app_totp_matches(p_secret text, p_code text, p_at bigint, p_window inte
 function app_update_society_user_email(p_su_id text, p_new_email text) returns text security definer set search_path=public volatility=v body_md5=3af0bf2aa1e55f2de9ea46868113008c
 function app_verify_mfa(p_email text, p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=ebc86264af523ec1feb182a992cdbde2
 function app_verify_recovery(p_email text, p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=3e88eac425218a26dc6f712b411678f5
+function apply_bill_advance(p_rows jsonb, p_by text) returns jsonb security definer set search_path="" volatility=v body_md5=816aeea6d908f08368b494ce08b90658
 function approve_voucher(p_id text, p_lines jsonb, p_approved_by text) returns jsonb security definer set search_path="" volatility=v body_md5=7ddc78eacdb8b9a4d7bae9d5315cdf37
 function assign_missing_account_codes(p_society_id text, p_apply boolean) returns TABLE(soc text, account_id text, new_code text) security invoker set search_path="" volatility=v body_md5=cac5967678a3ba2b006be7567613a710
 function attach_referral_at_signup(p_society_id text, p_code text, p_source text) returns jsonb security definer set search_path=public, extensions volatility=v body_md5=03dce7b69ca547f753e3f2a88c6d54e3
@@ -3053,6 +3096,7 @@ function referral_code_check(p_code text) returns boolean security definer set s
 function refresh_subscription_status() returns integer security definer set search_path=public, extensions volatility=v body_md5=b8a296d4acfea7068583935d2e2d89e9
 function register_society(p_society_id text, p_email text, p_password text, p_name text, p_society jsonb, p_settings jsonb, p_accounts jsonb) returns jsonb security definer set search_path="" volatility=v body_md5=3b3fed38fa295e16bf07cb3806068d69
 function reject_voucher(p_id text, p_reason text, p_rejected_by text) returns jsonb security definer set search_path="" volatility=v body_md5=4cc24dc96d32ecc6912f6a83495da34e
+function remove_bill_advance(p_id text, p_reason text, p_by text) returns jsonb security definer set search_path="" volatility=v body_md5=22396e7d2f7d005338c994e65e29a6dd
 function request_email_verification(p_locale text) returns jsonb security definer set search_path=public, extensions volatility=v body_md5=0e19dbea6567637e6e3cd99344d615a3
 function restore_commit(p_run uuid, p_chunks integer, p_mode text, p_manifest_hash text, p_revived jsonb) returns jsonb security definer set search_path=public volatility=v body_md5=fc0080a589e26e300de108bb67e4b239
 function restore_stage(p_run uuid, p_seq integer, p_ops jsonb) returns jsonb security definer set search_path=public volatility=v body_md5=697e74615a4ad078cfd2edfeb06eb463
@@ -3111,6 +3155,8 @@ grant audit_objections.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUN
 grant bank_reconciliations.anon DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant bank_reconciliations.authenticated DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant bank_reconciliations.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+grant bill_advance_adjustments.authenticated SELECT
+grant bill_advance_adjustments.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant billing_seller.anon DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant billing_seller.authenticated DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant billing_seller.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
@@ -3510,6 +3556,9 @@ grant workers.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDA
 index CREATE INDEX account_roles_account ON public.account_roles USING btree (society_id, account_id)
 index CREATE INDEX accounts_society_id_idx ON public.accounts USING btree (society_id, id)
 index CREATE INDEX audit_log_scope_idx ON public.audit_log USING btree (society_id, entity_type, created_at DESC)
+index CREATE INDEX bill_advance_adjustments_bill_idx ON public.bill_advance_adjustments USING btree (society_id, "billId")
+index CREATE INDEX bill_advance_adjustments_society_idx ON public.bill_advance_adjustments USING btree (society_id, "createdAt", id)
+index CREATE INDEX bill_advance_adjustments_voucher_idx ON public.bill_advance_adjustments USING btree (society_id, "voucherId")
 index CREATE INDEX catalog_versions_name_time_idx ON public.catalog_versions USING btree (catalog_name, recorded_at DESC)
 index CREATE INDEX change_log_row ON public.change_log USING btree (table_name, row_id)
 index CREATE INDEX change_log_society_time ON public.change_log USING btree (society_id, occurred_at DESC)
@@ -3662,6 +3711,7 @@ policy bank_reconciliations.society_rw PERMISSIVE SELECT to authenticated using 
 policy bank_reconciliations.society_rw_w_delete PERMISSIVE DELETE to authenticated using (((society_id IN ( SELECT current_user_society_ids() AS current_user_society_ids)) AND jwt_can_write())) check ()
 policy bank_reconciliations.society_rw_w_insert PERMISSIVE INSERT to authenticated using () check (((society_id IN ( SELECT current_user_society_ids() AS current_user_society_ids)) AND jwt_can_write()))
 policy bank_reconciliations.society_rw_w_update PERMISSIVE UPDATE to authenticated using (((society_id IN ( SELECT current_user_society_ids() AS current_user_society_ids)) AND jwt_can_write())) check (((society_id IN ( SELECT current_user_society_ids() AS current_user_society_ids)) AND jwt_can_write()))
+policy bill_advance_adjustments.bill_advance_adjustments_tenant_select PERMISSIVE SELECT to public using ((society_id IN ( SELECT current_user_society_ids() AS current_user_society_ids))) check ()
 policy blog_post_views.blog_views_public_select PERMISSIVE SELECT to public using (true) check ()
 policy branches.branches_tenant_delete PERMISSIVE DELETE to public using (((society_id = get_current_society_id()) AND jwt_can_delete())) check ()
 policy branches.branches_tenant_insert PERMISSIVE INSERT to public using () check (((society_id = get_current_society_id()) AND jwt_can_write()))
@@ -4117,6 +4167,7 @@ table assets rls=t force=f
 table audit_log rls=t force=f
 table audit_objections rls=t force=f
 table bank_reconciliations rls=t force=f
+table bill_advance_adjustments rls=t force=f
 table billing_seller rls=t force=f
 table blog_post_views rls=t force=f
 table branches rls=t force=f
@@ -4266,6 +4317,15 @@ table work_orders rls=t force=f
 table worker_advances rls=t force=f
 table workers rls=t force=f
 trigger CREATE TRIGGER audit_log_stamp_actor BEFORE INSERT ON public.audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_stamp_actor()
+trigger CREATE TRIGGER bill_advance_after_ins AFTER INSERT ON public.vouchers FOR EACH ROW WHEN ((new."refType" = ANY (ARRAY['bill-receipt'::text, 'bill-payment'::text, 'advance-refund'::text]))) EXECUTE FUNCTION _bill_voucher_after()
+trigger CREATE TRIGGER bill_advance_after_upd AFTER UPDATE ON public.vouchers FOR EACH ROW WHEN (((new."refType" = ANY (ARRAY['bill-receipt'::text, 'bill-payment'::text, 'advance-refund'::text])) AND ((((old."isDeleted" IS DISTINCT FROM new."isDeleted") OR (old."approvalStatus" IS DISTINCT FROM new."approvalStatus")) OR (old."reversedBy" IS DISTINCT FROM new."reversedBy")) OR (old."billAllocations" IS DISTINCT FROM new."billAllocations")))) EXECUTE FUNCTION _bill_voucher_after()
+trigger CREATE TRIGGER bill_advance_trim AFTER INSERT OR UPDATE ON public.purchase_returns FOR EACH ROW EXECUTE FUNCTION _bill_return_trim('purchase')
+trigger CREATE TRIGGER bill_advance_trim AFTER INSERT OR UPDATE ON public.sales_returns FOR EACH ROW EXECUTE FUNCTION _bill_return_trim('sale')
+trigger CREATE TRIGGER bill_advance_trim AFTER UPDATE ON public.purchases FOR EACH ROW WHEN ((((((old."isDeleted" IS DISTINCT FROM new."isDeleted") OR (old."grandTotal" IS DISTINCT FROM new."grandTotal")) OR (old."netAmount" IS DISTINCT FROM new."netAmount")) OR (old."paymentMode" IS DISTINCT FROM new."paymentMode")) OR (old."supplierId" IS DISTINCT FROM new."supplierId"))) EXECUTE FUNCTION _bill_changed_trim('purchase')
+trigger CREATE TRIGGER bill_advance_trim AFTER UPDATE ON public.sales FOR EACH ROW WHEN (((((((old."isDeleted" IS DISTINCT FROM new."isDeleted") OR (old."grandTotal" IS DISTINCT FROM new."grandTotal")) OR (old."netAmount" IS DISTINCT FROM new."netAmount")) OR (old."paymentMode" IS DISTINCT FROM new."paymentMode")) OR (old."customerId" IS DISTINCT FROM new."customerId")) OR (old."memberId" IS DISTINCT FROM new."memberId"))) EXECUTE FUNCTION _bill_changed_trim('sale')
+trigger CREATE TRIGGER bill_advance_trim_del AFTER DELETE ON public.purchases FOR EACH ROW EXECUTE FUNCTION _bill_changed_trim('purchase')
+trigger CREATE TRIGGER bill_advance_trim_del AFTER DELETE ON public.sales FOR EACH ROW EXECUTE FUNCTION _bill_changed_trim('sale')
+trigger CREATE TRIGGER bill_voucher_amount_guard BEFORE UPDATE ON public.vouchers FOR EACH ROW WHEN (((new."refType" = ANY (ARRAY['bill-receipt'::text, 'bill-payment'::text, 'advance-refund'::text])) AND (old.amount IS DISTINCT FROM new.amount))) EXECUTE FUNCTION _bill_voucher_amount_guard()
 trigger CREATE TRIGGER change_log_row AFTER INSERT OR DELETE OR UPDATE ON public.account_roles FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _change_log_row()
 trigger CREATE TRIGGER change_log_row AFTER INSERT OR DELETE OR UPDATE ON public.accounts FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _change_log_row()
 trigger CREATE TRIGGER change_log_row AFTER INSERT OR DELETE OR UPDATE ON public.assets FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _change_log_row()

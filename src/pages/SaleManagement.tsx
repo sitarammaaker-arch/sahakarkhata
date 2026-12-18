@@ -78,7 +78,7 @@ const paymentModeLabel: Record<PaymentMode, { hi: string; en: string }> = {
 const SaleManagement: React.FC = () => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
-  const { sales, vouchers, stockItems, reconciledStockMovements, customers, members, accounts, addSale, updateSale, deleteSale, addStockItem, society, matchesActiveBranch } = useData();
+  const { sales, stockItems, reconciledStockMovements, customers, members, accounts, addSale, updateSale, deleteSale, addStockItem, society, matchesActiveBranch } = useData();
   // Available qty is ALWAYS movement-based (RULE 2), reconciled to live docs (RULE 3). Never read
   // stockItem.currentStock here — that cache drifts when a purchase voucher is edited/deleted and
   // caused the "sale shows 120 but stock report shows 0" bug.
@@ -368,15 +368,15 @@ const SaleManagement: React.FC = () => {
 
   // ── Download Invoice PDF ──────────────────────────────────────────────────
   // Bill-wise receipts applied per sale — the same map Bills Outstanding reads (RULE 2).
-  const { salesReturns } = useConsumerData();
-  const billSettled = useMemo(() => getBillReceivedMap(vouchers), [vouchers]);
+  const { salesReturns, billVouchers } = useConsumerData();
+  const billSettled = useMemo(() => getBillReceivedMap(billVouchers), [billVouchers]);
   const billReturned = useMemo(() => getSaleReturnedMap(salesReturns), [salesReturns]);
 
-  const billVouchers = useMemo(() => getVouchersByBill(vouchers), [vouchers]);
+  const vouchersByBill = useMemo(() => getVouchersByBill(billVouchers), [billVouchers]);
 
   // What a credit bill prints about its payment. Not for member store credit (recovered through Member Credit).
   const salePaymentState = (sale: typeof sales[number]) => sale.paymentMode === 'credit' && !sale.memberId
-    ? getBillPaymentState({ id: sale.id, date: sale.date, total: sale.grandTotal ?? sale.netAmount ?? 0 }, billVouchers.get(sale.id) ?? [], billReturned[sale.id] || 0)
+    ? getBillPaymentState({ id: sale.id, date: sale.date, total: sale.grandTotal ?? sale.netAmount ?? 0 }, vouchersByBill.get(sale.id) ?? [], billReturned[sale.id] || 0)
     : undefined;
 
   // WhatsApp share: to the linked customer, else the walk-in phone, else the member buyer.

@@ -40,11 +40,13 @@ interface Props {
   mode: 'receive' | 'pay';
   /** Hide the big page heading (for embedding inside the Vouchers screen). */
   compact?: boolean;
+  /** Money before any bill exists: only the advance amount, no bill list. */
+  advanceOnly?: boolean;
   onDone?: (v: Voucher) => void;
 }
 
-const BillWiseSettlement: React.FC<Props> = ({ mode, compact, onDone }) => {
-  const { customers, suppliers, sales, purchases, vouchers, accounts, addBillReceipt, addBillPayment, society } = useData();
+const BillWiseSettlement: React.FC<Props> = ({ mode, compact, advanceOnly, onDone }) => {
+  const { customers, suppliers, sales, purchases, accounts, addBillReceipt, addBillPayment, society } = useData();
   const { language } = useLanguage();
   const hi = language === 'hi';
   const { toast } = useToast();
@@ -67,7 +69,7 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, onDone }) => {
     return accounts.filter(a => ids.includes(a.id));
   }, [accounts]);
 
-  const { salesReturns, purchaseReturns } = useConsumerData();
+  const { salesReturns, purchaseReturns, billVouchers: vouchers } = useConsumerData();
   const settledMap = useMemo(() => getBillSettledMap(vouchers), [vouchers]);
   const saleReturned = useMemo(() => getSaleReturnedMap(salesReturns), [salesReturns]);
   const purchaseReturned = useMemo(() => getPurchaseReturnedMap(purchaseReturns), [purchaseReturns]);
@@ -198,7 +200,7 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, onDone }) => {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">{isPay ? (hi ? 'आपूर्तिकर्ता चुनें' : 'Select Supplier') : (hi ? 'ग्राहक चुनें' : 'Select Customer')}</CardTitle>
-          <CardDescription>{isPay ? (hi ? 'जिसे उधार का भुगतान करना है' : 'Supplier you are paying') : (hi ? 'जिसका उधार भुगतान लेना है' : 'Customer whose credit bill is being paid')}</CardDescription>
+          <CardDescription>{advanceOnly ? (hi ? 'बिल बनने से पहले का पैसा' : 'Money before the bill is made') : isPay ? (hi ? 'जिसे उधार का भुगतान करना है' : 'Supplier you are paying') : (hi ? 'जिसका उधार भुगतान लेना है' : 'Customer whose credit bill is being paid')}</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
@@ -225,12 +227,12 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, onDone }) => {
 
       {partyId && (
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader className={advanceOnly ? 'hidden' : 'pb-3'}>
             <CardTitle className="text-base">{hi ? 'बकाया बिल' : 'Open Bills'}</CardTitle>
             <CardDescription>{hi ? 'हर बिल के सामने इस बार की राशि भरें (आंशिक भी चलेगा)' : 'Enter the amount against each bill (partial allowed)'}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {openItems.length === 0 ? (
+            {advanceOnly ? null : openItems.length === 0 ? (
               <p className="text-sm text-muted-foreground py-3">{L.noBills}</p>
             ) : (
               <>
@@ -284,12 +286,12 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, onDone }) => {
             )}
 
             {/* Advance / On-Account (unallocated) */}
-            <div className="flex flex-wrap items-end gap-3 border-t pt-4">
+            <div className={advanceOnly ? 'flex flex-wrap items-end gap-3 pt-4' : 'flex flex-wrap items-end gap-3 border-t pt-4'}>
               <div className="space-y-1">
-                <Label className="text-xs">{hi ? 'अतिरिक्त राशि (बिना बिल)' : 'Extra (no bill)'}</Label>
+                <Label className="text-xs">{advanceOnly ? (hi ? 'अग्रिम राशि' : 'Advance amount') : (hi ? 'अतिरिक्त राशि (बिना बिल)' : 'Extra (no bill)')}</Label>
                 <Input type="number" inputMode="decimal" className="w-40" value={extra} onChange={e => setExtra(e.target.value)} placeholder="0.00" />
               </div>
-              <div className="space-y-1">
+              <div className={advanceOnly ? 'hidden' : 'space-y-1'}>
                 <Label className="text-xs">{hi ? 'किस रूप में' : 'Treat as'}</Label>
                 <Select value={extraMethod} onValueChange={v => setExtraMethod(v as 'advance' | 'on-account')}>
                   <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
@@ -300,7 +302,7 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, onDone }) => {
                 </Select>
               </div>
               <p className="text-xs text-muted-foreground flex-1 min-w-[12rem]">
-                {hi ? 'अग्रिम = बिल बनने से पहले लिया/दिया पैसा · On Account = अभी किस बिल का पता नहीं।' : 'Advance = money before a bill · On Account = bill not yet known.'}
+                {advanceOnly ? (hi ? 'बिल बनने पर इसे "अग्रिम बिल में लगाएँ" से जोड़ें।' : 'When the bill is made, link it with "Set advance against bills".') : hi ? 'अग्रिम = बिल बनने से पहले लिया/दिया पैसा · On Account = अभी किस बिल का पता नहीं।' : 'Advance = money before a bill · On Account = bill not yet known.'}
               </p>
             </div>
 
@@ -332,7 +334,7 @@ const BillWiseSettlement: React.FC<Props> = ({ mode, compact, onDone }) => {
                 <p className="text-xs text-muted-foreground">{L.totalLbl}</p>
                 <p className="text-2xl font-bold text-primary tabular-nums">₹{fmt(totalEntered)}</p>
                 <Button className="mt-2 gap-2" disabled={totalEntered <= 0 || society.fyLocked} onClick={handleSubmit}>
-                  <CheckCircle2 className="h-4 w-4" /> {L.submit}
+                  <CheckCircle2 className="h-4 w-4" /> {advanceOnly ? (hi ? 'अग्रिम दर्ज करें' : 'Record advance') : L.submit}
                 </Button>
               </div>
             </div>

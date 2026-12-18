@@ -777,6 +777,36 @@ var purchaseReturn = {
     ...returnTaxColumns()
   ]
 };
+var billAdvance = {
+  key: "bill_advance",
+  table: "bill_advance_adjustments",
+  domain: "trade",
+  label: "Advances Set Against Bills",
+  labelHi: "\u092C\u093F\u0932 \u092E\u0947\u0902 \u0932\u0917\u093E\u090F \u0905\u0917\u094D\u0930\u093F\u092E",
+  minRole: "viewer",
+  scope: "society",
+  nature: "transaction",
+  dependsOn: ["society", "voucher", "sale", "purchase", "sales_return", "purchase_return"],
+  naturalKey: ["id"],
+  softDeleteField: "isDeleted",
+  formats: ["csv", "xlsx", "json"],
+  backupPolicy: "full",
+  columns: [
+    c4("id", "ID", "\u0906\u0908\u0921\u0940", { defaultVisible: false }),
+    c4("side", "Bill Type", "\u092C\u093F\u0932 \u092A\u094D\u0930\u0915\u093E\u0930", { type: "enum" }),
+    c4("billNo", "Bill No.", "\u092C\u093F\u0932 \u0938\u0902\u0916\u094D\u092F\u093E"),
+    money4("amount", "Amount", "\u0930\u093E\u0936\u093F"),
+    internal4("partyId", "Party", "\u092A\u093E\u0930\u094D\u091F\u0940"),
+    internal4("voucherId", "Advance Voucher", "\u0905\u0917\u094D\u0930\u093F\u092E \u0935\u093E\u0909\u091A\u0930"),
+    internal4("billId", "Bill", "\u092C\u093F\u0932"),
+    c4("createdBy", "Applied By", "\u0932\u0917\u093E\u0928\u0947 \u0935\u093E\u0932\u093E"),
+    c4("createdAt", "Applied At", "\u0932\u0917\u093E\u0928\u0947 \u0915\u093E \u0938\u092E\u092F", { type: "date" }),
+    internal4("isDeleted", "Removed", "\u0939\u091F\u093E\u092F\u093E \u0917\u092F\u093E"),
+    internal4("deletedAt", "Removed At", "\u0939\u091F\u093E\u0928\u0947 \u0915\u093E \u0938\u092E\u092F", { type: "date" }),
+    internal4("deletedBy", "Removed By", "\u0939\u091F\u093E\u0928\u0947 \u0935\u093E\u0932\u093E"),
+    internal4("deletedReason", "Removal Reason", "\u0939\u091F\u093E\u0928\u0947 \u0915\u093E \u0915\u093E\u0930\u0923")
+  ]
+};
 var hsn = {
   key: "hsn",
   table: "hsn_master",
@@ -829,6 +859,7 @@ var TRADE_ENTITIES = [
   purchase,
   salesReturn,
   purchaseReturn,
+  billAdvance,
   hsn,
   partyIdentity
 ];

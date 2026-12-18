@@ -23,12 +23,12 @@ const fmtAmt = (n: number) =>
 
 const PurchaseRegister: React.FC = () => {
   const { language } = useLanguage();
-  const { society, purchases, vouchers, matchesActiveBranch } = useData();
-  const { purchaseReturns } = useConsumerData();
+  const { society, purchases, matchesActiveBranch } = useData();
+  const { purchaseReturns, billVouchers } = useConsumerData();
   const hi = language === 'hi';
   const fy = society.financialYear;
   const fyDates = parseFY(fy);
-  const settledMap = useMemo(() => getBillSettledMap(vouchers), [vouchers]);
+  const settledMap = useMemo(() => getBillSettledMap(billVouchers), [billVouchers]);
   const returnedMap = useMemo(() => getPurchaseReturnedMap(purchaseReturns), [purchaseReturns]);
 
   const [fromDate, setFromDate] = useState(fyDates?.start || '');
