@@ -52,7 +52,7 @@ ok(up.includes("values ('117', 'member_status_resolution')") && !/\b(update|dele
 const dc = read('src/contexts/DataContext.tsx');
 ok(/for \(const f of MEMBER_STATUS_EXTRA_FIELDS\) delete base\[f\];/.test(dc), 'memberRow keeps the 117 columns out of the base upsert');
 const cs = dc.slice(dc.indexOf('const changeMemberStatus = useCallback('), dc.indexOf('const deleteMember = useCallback('));
-ok(cs.includes("const changedAt = opts?.effectiveDate || new Date().toISOString().split('T')[0];"), 'effective date stored (not "today")');
+ok(cs.includes("const changedAt = opts?.effectiveDate || todayStr();"), 'effective date stored (not "today")');
 ok(cs.includes('.update({ statusResolutionNo: resolutionNo ?? null, statusResolutionDate: resolutionDate ?? null })') && cs.includes('Migration 117 चलाएँ'), 'resolution in its own update + mild warning');
 ok(cs.indexOf('update({ statusReason: reason, statusChangedAt: changedAt })') > 0, 'reason / date update untouched (one missing column cannot drop them)');
 

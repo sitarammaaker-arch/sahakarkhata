@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { useHousingData } from '@/contexts/HousingDataContext';
 import { useData } from '@/contexts/DataContext';
@@ -36,7 +37,7 @@ export default function Complaints() {
   const { language } = useLanguage();
   const { toast } = useToast();
   const hi = language === 'hi';
-  const today = () => new Date().toISOString().split('T')[0];
+  const today = () => todayStr();
 
   const [flatId, setFlatId] = useState('');
   const [category, setCategory] = useState('other');

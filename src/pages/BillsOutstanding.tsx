@@ -32,7 +32,7 @@ import {
   getOpenBills, getOpenPurchaseBills, getPartyUnallocated, bucketByAge, ageInDays, getSaleReturnedMap, getPurchaseReturnedMap,
 } from '@/lib/billUtils';
 
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 const fmt = (n: number) => 'Rs. ' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
 interface Row { party: string; no: string; date: string; balance: number; days: number; partyId?: string; dueDate?: string | null; overdue: number; }

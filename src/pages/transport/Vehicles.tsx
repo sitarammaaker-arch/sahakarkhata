@@ -3,6 +3,7 @@
  * row it is (for depreciation in the vehicle-wise profit), and insurance / permit / fitness / PUC expiry with
  * the Insurance page's badge rule (expired · ≤30 days). No accounting here.
  */
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { useTransportOps, type NewVehicle } from '@/contexts/TransportOpsContext';
 import { useData } from '@/contexts/DataContext';
@@ -35,7 +36,7 @@ const DOCS = [
 ] as const;
 type DocKey = typeof DOCS[number]['key'];
 
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 const EMPTY: NewVehicle = { regNo: '', vehicleType: 'truck', capacity: '', status: 'active' };
 const NO_ASSET = '__none__';
 

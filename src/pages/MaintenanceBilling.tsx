@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useMemo } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useHousingData } from '@/contexts/HousingDataContext';
@@ -19,8 +20,8 @@ import { WhatsAppShareButton } from '@/components/WhatsAppShareButton';
 import { maintenanceBillMessage } from '@/lib/whatsappReminders';
 import { confirmAction } from '@/lib/confirmAction';
 
-const thisMonth = () => new Date().toISOString().slice(0, 7); // YYYY-MM
-const today = () => new Date().toISOString().split('T')[0];
+const thisMonth = () => todayStr().slice(0, 7); // YYYY-MM
+const today = () => todayStr();
 
 export default function MaintenanceBilling() {
   const { members, accounts, society } = useData();

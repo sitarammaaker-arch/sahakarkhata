@@ -21,6 +21,7 @@
  * user happened to be looking at. The runner re-reads from the database, so the file is
  * the register, not the screen.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
@@ -84,7 +85,7 @@ const EntityExportButton: React.FC<Props> = ({
           format,
           mode: 'standard',
           // D-12: this exports the WHOLE table (all years, all branches) — name and label it so, never as the current FY.
-          filenameBase: `${entityKey}-all-years-${new Date().toISOString().slice(0, 10)}`,
+          filenameBase: `${entityKey}-all-years-${todayStr()}`,
           filters: { scope: 'all financial years, all branches' },
         },
         {

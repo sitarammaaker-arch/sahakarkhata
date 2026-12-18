@@ -14,13 +14,13 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { Tags, Plus, Trash2 } from 'lucide-react';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import type { ConsumerPriceTier } from '@/types';
 import EntityExportButton from '@/components/export/EntityExportButton';
 
-const TODAY = () => new Date().toISOString().split('T')[0];
+const TODAY = () => todayStr();
 
 const fmt = (amount: number) =>
   new Intl.NumberFormat('hi-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(amount);

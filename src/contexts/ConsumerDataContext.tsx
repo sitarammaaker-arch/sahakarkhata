@@ -13,6 +13,7 @@
  *
  * C2 exposes the 'member' tier in the UI; 'wholesale'/'promo' are schema-ready for later slices.
  */
+import { todayStr } from '@/lib/dateUtils';
 import { tr } from '@/lib/uiLang';
 import type { LooseRow } from '@/lib/dbRow';
 import { voucherRefusedToast, inFlightToast } from '@/lib/voucherRefused';
@@ -198,7 +199,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
 
   const resolvePrice = useCallback(
     (item: { id: string; saleRate: number }, tier: string, date?: string) =>
-      resolveItemPrice(item, tier, consumerPrices, date || new Date().toISOString().slice(0, 10)),
+      resolveItemPrice(item, tier, consumerPrices, date || todayStr()),
     [consumerPrices],
   );
 
@@ -229,7 +230,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
     [sales, recoveryRows, activeReturns],
   );
   const getMemberAgeing = useCallback(
-    (memberId: string, asOf?: string) => memberAgeing(sales, recoveryRows, memberId, asOf || new Date().toISOString().slice(0, 10), activeReturns),
+    (memberId: string, asOf?: string) => memberAgeing(sales, recoveryRows, memberId, asOf || todayStr(), activeReturns),
     [sales, recoveryRows, activeReturns],
   );
 
@@ -318,7 +319,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
     if (legs.length === 0) { toastRef.current({ title: tr('पोस्ट नहीं हुआ', 'Not posted'), variant: 'destructive' }); return null; }
     if (!inFlight.begin(`patronage-run:${cur.id}`)) return null;   // X-1: one save at a time for this run
     const voucher = addVoucher({
-      type: 'journal', date: args.resolutionDate || new Date().toISOString().slice(0, 10),
+      type: 'journal', date: args.resolutionDate || todayStr(),
       debitAccountId: distAcc, creditAccountId: payAcc, amount: cur.total,
       lines: legs.map(l => ({ id: crypto.randomUUID(), accountId: l.accountId, type: l.type, amount: l.amount })),
       narration: `${label} वितरण — प्रस्ताव ${args.resolutionNo} — कुल ₹${cur.total} (${cur.lines.length} सदस्य)`,
@@ -733,7 +734,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
     // X-3: stock and the return change only once the cloud has CONFIRMED the cancel.
     const reverseReturn = () => {
       // Reverse the stock that was added back (compensating negative adjustment).
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayStr();
       cur.items.forEach(it => addStockMovement({ date: today, itemId: it.itemId, type: 'adjustment', qty: -it.qty, rate: it.rate, amount: -it.amount, referenceNo: `${cur.returnNo}/REV`, narration: `Sales return reversed ${cur.saleNo}` }));
       commitSalesReturn({ ...cur, isDeleted: true }, cur);
     };
@@ -956,7 +957,7 @@ export function ConsumerProvider({ children }: { children: ReactNode }) {
     // X-3: stock and the return change only once the cloud has CONFIRMED the cancel.
     const reverseReturn = () => {
       // Restore the stock that left (compensating positive adjustment).
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayStr();
       cur.items.forEach(it => addStockMovement({ date: today, itemId: it.itemId, type: 'adjustment', qty: it.qty, rate: it.rate, amount: it.amount, referenceNo: `${cur.returnNo}/REV`, narration: `Purchase return reversed ${cur.purchaseNo}` }));
       commitPurchaseReturn({ ...cur, isDeleted: true }, cur);
     };

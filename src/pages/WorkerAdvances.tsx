@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { Link } from '@/components/LocalLink';
 import { useLabourData } from '@/contexts/LabourDataContext';
@@ -35,7 +36,7 @@ export default function WorkerAdvances() {
   const [amount, setAmount] = useState('');
   const [mode, setMode] = useState<'cash' | 'bank'>('cash');
   const [bankId, setBankId] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayStr());
   const [narration, setNarration] = useState('');
 
   // Recover dialog
@@ -61,7 +62,7 @@ export default function WorkerAdvances() {
 
   const openRec = (a: WorkerAdvance) => {
     setRecId(a.id); setRecAmount(String(outstandingOf(a))); setRecMode('cash'); setRecBankId(bankAccounts[0]?.id || '');
-    setRecDate(new Date().toISOString().slice(0, 10)); setRecOpen(true);
+    setRecDate(todayStr()); setRecOpen(true);
   };
   const confirmRec = () => {
     const amt = Number(recAmount);

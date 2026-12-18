@@ -12,6 +12,7 @@
  *
  * PURE — no I/O. `jurisdiction` is a resolveJurisdiction() code ('hr', not 'Haryana'/'हरियाणा').
  */
+import { todayStr } from '@/lib/dateUtils';
 import type { SocietyType } from '@/types';
 import type { Capability } from './capabilities';
 
@@ -47,7 +48,7 @@ export const JURISDICTION_CAPABILITY_PACKS: JurisdictionPack[] = [
 export function resolveJurisdictionPacks(
   jurisdiction: string,
   societyType: SocietyType,
-  asOf: string = new Date().toISOString().slice(0, 10),
+  asOf: string = todayStr(),
 ): Capability[] {
   const caps = new Set<Capability>();
   for (const pack of JURISDICTION_CAPABILITY_PACKS) {

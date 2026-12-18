@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { Languages, KeyRound, LogOut, Printer, Loader2 } from 'lucide-react';
 import { memberSignIn, memberSignOut, hasMemberSession, fetchMemberSnapshot, memberOwnPhotoUrl } from '@/lib/memberPortalClient';
 import { buildPortalView, deniedMessage, type PortalSnapshot, type PortalDenied } from '@/lib/memberPortalView';
@@ -131,7 +131,7 @@ export default function MemberPortal() {
   const view = useMemo(() => (snapshot ? buildPortalView(snapshot) : null), [snapshot]);
   // S4b: dairy / housing / consumer — only the verticals this member has data in.
   const verticals = useMemo(
-    () => (snapshot ? buildVerticalViews(snapshot.member.id, snapshot as PortalSnapshot & PortalVerticalPayload, new Date().toISOString().slice(0, 10)) : null),
+    () => (snapshot ? buildVerticalViews(snapshot.member.id, snapshot as PortalSnapshot & PortalVerticalPayload, todayStr()) : null),
     [snapshot],
   );
   const societyName = snapshot?.society ? ((hi ? (snapshot.society.nameHi || snapshot.society.name) : snapshot.society.name) || snapshot.society.name || '') : '';

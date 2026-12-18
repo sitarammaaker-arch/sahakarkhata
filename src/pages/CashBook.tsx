@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Plus, Wallet, Calendar, Filter, Download, ArrowDownLeft, ArrowUpRight, FileSpreadsheet } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCashBookPDF } from '@/lib/pdfLazy';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { bookWindow } from '@/lib/reports/bookWindow';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
 import { PrintButton, PrintHeader } from '@/components/ReportPrint';
@@ -33,7 +33,7 @@ const CashBook: React.FC = () => {
   const [appliedTo, setAppliedTo] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [entryType, setEntryType] = useState<'receipt' | 'payment'>('receipt');
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().split('T')[0]);
+  const [entryDate, setEntryDate] = useState(todayStr());
   const [otherAccount, setOtherAccount] = useState('');
   const [entryAmount, setEntryAmount] = useState('');
   const [entryNarration, setEntryNarration] = useState('');

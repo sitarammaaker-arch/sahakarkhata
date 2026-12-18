@@ -4,6 +4,7 @@
  * password-less record stored server-side) and gets a professional certificate
  * with a unique, verifiable number.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React from 'react';
 import { Link } from '@/components/LocalLink';
 import PublicLayout from '@/components/PublicLayout';
@@ -85,13 +86,13 @@ const GuideCertificate: React.FC = () => {
   const [isoDate, setIsoDate] = React.useState<string>(() => lsGet(DATE_KEY));
   React.useEffect(() => {
     if (eligible && !isoDate) {
-      const iso = new Date().toISOString().slice(0, 10);
+      const iso = todayStr();
       lsSet(DATE_KEY, iso);
       setIsoDate(iso);
     }
   }, [eligible, isoDate]);
 
-  const effectiveIso = isoDate || new Date().toISOString().slice(0, 10);
+  const effectiveIso = isoDate || todayStr();
   const displayDate = formatCertDate(effectiveIso, lang);
   const certNo = name.trim() ? makeCertNumber(name, effectiveIso) : 'SL-________-______';
 
@@ -104,7 +105,7 @@ const GuideCertificate: React.FC = () => {
     setSubmitting(true);
     setServerNote(null);
     let iso = isoDate;
-    if (!iso) { iso = new Date().toISOString().slice(0, 10); lsSet(DATE_KEY, iso); setIsoDate(iso); }
+    if (!iso) { iso = todayStr(); lsSet(DATE_KEY, iso); setIsoDate(iso); }
     const number = makeCertNumber(name, iso);
     try {
       const { error } = await supabase.rpc('issue_certificate', {

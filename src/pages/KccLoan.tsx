@@ -573,7 +573,7 @@ function RepayButton({ loan, hi, due, onRepay }: { loan: KccLoan; hi: boolean; d
   const [amt, setAmt] = useState('');
   const [interest, setInterest] = useState('');
   const [mode, setMode] = useState<'cash' | 'bank'>('cash');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => todayStr());
   const total = Number(amt) || 0;
   const int = Number(interest) || 0;
   const principal = Math.max(0, total - int);

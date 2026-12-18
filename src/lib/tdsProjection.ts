@@ -15,6 +15,7 @@
  * Simplifications (documented): standard deduction only for new regime; old-regime Chapter
  * VI-A deductions taken as an input total; surcharge (very high income) not modelled.
  */
+import { todayStr } from '@/lib/dateUtils';
 import { resolveTaxBasis, describeBasis, type TaxBasis, type Slabs, type TaxRegime } from './rules/incomeTax';
 
 export type { TaxRegime };
@@ -23,7 +24,7 @@ export { describeBasis, type TaxBasis };
 const r0 = (n: number) => Math.round(n);
 
 /** Today, as an ISO date. Isolated so the pure functions can be given a date instead. */
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => todayStr();
 
 // Cumulative slab tax: slabs are [upperLimit, rate] applied to the band above the previous limit.
 function slabTax(taxable: number, slabs: Slabs): number {

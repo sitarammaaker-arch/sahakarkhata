@@ -20,6 +20,7 @@
  *  4. Deliver without a trail. The generator awaits the audit write before any bytes
  *     leave; if it throws, the user sees the failure and receives no file.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
@@ -149,7 +150,7 @@ const ExportCenter: React.FC = () => {
           mode,
           columns: chosenColumns ?? undefined,
           // D-12: this exports the WHOLE table (all years, all branches) — name and label it so, never as the current FY.
-          filenameBase: `${selected.key}-all-years-${new Date().toISOString().slice(0, 10)}`,
+          filenameBase: `${selected.key}-all-years-${todayStr()}`,
           filters: { scope: 'all financial years, all branches' },
         },
         {

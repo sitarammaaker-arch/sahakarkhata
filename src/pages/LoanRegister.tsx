@@ -40,7 +40,7 @@ const EMPTY_FORM = {
   purpose: '',
   amount: '',
   interestRate: '',
-  disbursementDate: new Date().toISOString().split('T')[0],
+  disbursementDate: todayStr(),
   dueDate: '',
   repaidAmount: '',
   status: 'active' as LoanStatus,
@@ -639,7 +639,7 @@ function LoanRepayButton({ loan, hi, due, onRepay }: { loan: Loan; hi: boolean; 
   const [amt, setAmt] = useState('');
   const [interest, setInterest] = useState('');
   const [mode, setMode] = useState<'cash' | 'bank'>('cash');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => todayStr());
   const total = Number(amt) || 0;
   const int = Number(interest) || 0;
   const principal = Math.max(0, total - int);

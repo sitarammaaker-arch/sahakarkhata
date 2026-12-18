@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState } from 'react';
 import { useHousingData } from '@/contexts/HousingDataContext';
 import { useData } from '@/contexts/DataContext';
@@ -19,7 +20,7 @@ export default function TransferRegister() {
   const { toast } = useToast();
   const hi = language === 'hi';
   const money = (n: number) => `₹${(n || 0).toLocaleString('en-IN')}`;
-  const today = () => new Date().toISOString().split('T')[0];
+  const today = () => todayStr();
 
   const bankIds = getBankAccountIds(accounts);
   const bankAccounts = accounts.filter(a => bankIds.includes(a.id));

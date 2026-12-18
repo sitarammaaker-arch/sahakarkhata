@@ -18,7 +18,7 @@ import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
 import type { VoucherType } from '@/types';
 import { getVoucherLines } from '@/lib/voucherUtils';
 import { isCountedVoucher } from '@/lib/countedVoucher';
-import { fmtDate as fmtDateShort, fmtDateLong } from '@/lib/dateUtils';
+import { fmtDate as fmtDateShort, fmtDateLong, todayStr } from '@/lib/dateUtils';
 import { PrintButton, PrintHeader } from '@/components/ReportPrint';
 import { fyStartOf, societyFyStart } from '@/lib/fyPeriod';
 
@@ -68,7 +68,7 @@ const DayBook: React.FC = () => {
     setEditId(null);
   };
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayStr();
   const fyStart = societyFyStart(society) ?? fyStartOf(today);
 
   const [fromDate, setFromDate] = useState(fyStart);

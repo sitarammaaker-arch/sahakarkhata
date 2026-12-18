@@ -1287,7 +1287,7 @@ export function generateDemandNoticePDF(input: DemandNoticeInput, society: Socie
 // ─── Housing Share & Nomination Register ─────────────────────────────────────
 export function generateHousingShareNominationPDF(flats: HousingFlat[], members: Member[], society: SocietySettings): void {
   const doc = new jsPDF({ orientation: 'landscape' });
-  const { startY, font } = addHeader(doc, 'SHARE & NOMINATION REGISTER', society, `As on ${fmtDate(new Date().toISOString().split('T')[0])}`, { reportCode: 'SN' });
+  const { startY, font } = addHeader(doc, 'SHARE & NOMINATION REGISTER', society, `As on ${fmtDate(todayStr())}`, { reportCode: 'SN' });
   const owner = (id?: string) => { const m = members.find(x => x.id === id); return m ? `${m.name} (${m.memberId})` : ''; };
   const active = flats.filter(f => !f.isDeleted);
   const rows = active.map((f, i) => [
@@ -2157,7 +2157,7 @@ export function generateGstSummaryPDF(params: GstSummaryPDFParams): void {
     [sig.accountant, sig.secretary, sig.president]);
 
   addPageNumbers(doc, font, society?.name);
-  const dateStr = new Date().toISOString().split('T')[0];
+  const dateStr = todayStr();
   doc.save(pdfFileName('GSTSummary', society, fromDate, toDate));
 }
 
@@ -2740,7 +2740,7 @@ export function generateAuditSchedulesPDF(
   doc.text(`Registration No: ${society.registrationNo || 'N/A'}`, pageW / 2, y, { align: 'center' }); y += 5;
   doc.text(`Financial Year: ${society.financialYear}`, pageW / 2, y, { align: 'center' }); y += 5;
   // Same line as the screen (RULE 2): the State's text-checked limits where they exist.
-  doc.text(scheduleLimitsLine(society, statutoryLimits(society.state, new Date().toISOString().slice(0, 10)), format, false, ' | '), pageW / 2, y, { align: 'center' }); y += 5;
+  doc.text(scheduleLimitsLine(society, statutoryLimits(society.state, todayStr()), format, false, ' | '), pageW / 2, y, { align: 'center' }); y += 5;
   doc.text(`Generated: ${preparedOn()}`, pageW / 2, y, { align: 'center' });
   y += 12;
 
@@ -4509,7 +4509,7 @@ export function generateMemberRefusalLetterPDF(member: Member, society: SocietyS
   const cx = pageW / 2;
   const mL = 20;
   const textW = pageW - 40;
-  const decided = member.decidedAt || new Date().toISOString().split('T')[0];
+  const decided = member.decidedAt || todayStr();
   const applied = applicationReceivedOn(member);
   const lastAppeal = appealLastDate(decided);
 

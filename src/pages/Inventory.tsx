@@ -31,7 +31,7 @@ import { stockRegisterTable, stockSummaryTable } from '@/lib/registers/ledgerTab
 import { ledgerExcel, ledgerPdf } from '@/lib/registers/ledgerExport';
 import EmptyState from '@/components/EmptyState';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import type { StockItem, StockMovement, LedgerAccount, StockAdjustmentReason } from '@/types';
@@ -78,7 +78,7 @@ const EMPTY_ADJUSTMENT_FORM = {
   narration: '',
   reason: '' as StockAdjustmentReason | '',
   person: '',
-  date: new Date().toISOString().split('T')[0],
+  date: todayStr(),
 };
 
 // ─── Stock Group Field (with Add New mode) ──────────────────────────────────────

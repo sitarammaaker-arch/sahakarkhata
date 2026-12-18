@@ -17,7 +17,7 @@ import { Plus, Building2, Download, CreditCard, FileSpreadsheet } from 'lucide-r
 import { useToast } from '@/hooks/use-toast';
 import { generateBankBookPDF } from '@/lib/pdfLazy';
 import { selectableBankIds, bankBookZeroWarning } from '@/lib/reports/bankBookPick';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { bookWindow } from '@/lib/reports/bookWindow';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
 import { PrintButton, PrintHeader } from '@/components/ReportPrint';
@@ -30,7 +30,7 @@ const BankBook: React.FC = () => {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [entryType, setEntryType] = useState<'deposit' | 'withdrawal'>('deposit');
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().split('T')[0]);
+  const [entryDate, setEntryDate] = useState(todayStr());
   const [otherAccount, setOtherAccount] = useState('');
   const [entryAmount, setEntryAmount] = useState('');
   const [entryNarration, setEntryNarration] = useState('');

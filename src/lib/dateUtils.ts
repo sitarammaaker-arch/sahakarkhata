@@ -103,3 +103,40 @@ export function todayStr(): string {
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoIfReal = (y: number, m: number, d: number): string | null => {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? `${y}-${pad2(m)}-${pad2(d)}` : null;
+};
+
+/** Last day of a 'YYYY-MM' month. (`new Date(y, m, 0).toISOString()` gives the day BEFORE it in India.) */
+export function monthEndStr(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return `${y}-${pad2(m)}-${pad2(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
+}
+
+/**
+ * A date as Indian banks and Excel write it → YYYY-MM-DD, or null when it cannot be read for certain.
+ * Day first: 05/12/2026 is 5 December. `new Date('05/12/2026')` reads it as 12 May, and 25/12/2026 not at all.
+ */
+export function parseIndianDate(raw: unknown): string | null {
+  if (raw instanceof Date) {
+    if (isNaN(raw.getTime())) return null;
+    const d = new Date(raw.getTime() + 60_000);   // Excel dates can arrive some seconds short of midnight
+    return isoIfReal(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  const s = String(raw ?? '').trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/);
+  if (m) return isoIfReal(+m[1], +m[2], +m[3]);
+  const year = (y: string) => (y.length === 2 ? 2000 + Number(y) : Number(y));
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?: .*)?$/);
+  if (m) return isoIfReal(year(m[3]), +m[2], +m[1]);
+  m = s.match(/^(\d{1,2})[ /-]([A-Za-z]{3,9})[ /-](\d{4}|\d{2})(?: .*)?$/);
+  if (m) {
+    const name = m[2].toLowerCase();
+    const i = MONTHS_EN.findIndex(x => x.toLowerCase().startsWith(name));
+    return i < 0 ? null : isoIfReal(year(m[3]), i + 1, +m[1]);
+  }
+  return null;
+}

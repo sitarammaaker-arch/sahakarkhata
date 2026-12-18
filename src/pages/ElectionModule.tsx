@@ -98,7 +98,7 @@ export default function ElectionModule() {
   // Stage C: voters and candidates come from the SAME roll as the Voters List (voters.ts — approved, joined by the
   // election date, not ceased, not associate/nominal, not in default), as on the election date. r.27(a): a defaulter
   // cannot stand for the committee, so the candidate picker offers voters only.
-  const rollDate = form.electionDate || new Date().toISOString().split('T')[0];
+  const rollDate = form.electionDate || todayStr();
   const roll = useMemo(() => voterRoll(members, loans, kccLoans, rollDate), [members, loans, kccLoans, rollDate]);
   const activeMembers = roll.voters;
   const candidateIssues = candidateDisqualifications(candidates.map(c => c.memberId).filter(id => id && id !== '__none__'), roll);

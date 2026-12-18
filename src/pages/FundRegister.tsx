@@ -5,6 +5,7 @@
  * and lets an admin SPEND a fund (Dr fund / Cr cash|bank) with a balance guard and, above
  * ₹50,000, a committee/AGM resolution reference. Available to all society types.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,7 +24,7 @@ import { fundBackingCoverage } from '@/lib/fundBacking';
 import { getBankAccountIds } from '@/lib/storage';
 import { isCountedVoucher } from '@/lib/countedVoucher';
 
-const TODAY = () => new Date().toISOString().split('T')[0];
+const TODAY = () => todayStr();
 const KIND_LABEL: Record<string, { hi: string; en: string; cls: string }> = {
   contribution: { hi: 'योगदान/विनियोजन', en: 'Contribution/Appropriation', cls: 'text-green-700' },
   interest: { hi: 'ब्याज', en: 'Interest', cls: 'text-blue-700' },

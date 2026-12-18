@@ -5,6 +5,7 @@
  * its voucher and its receipts. GST per trip (none / reverse charge / forward 5% / forward 18%) follows lib/transport/gtaGst,
  * whose rates and conditions are read from the notification texts.
  */
+import { todayStr } from '@/lib/dateUtils';
 import { useMemo, useState } from 'react';
 import { Link } from '@/components/LocalLink';
 import { useTransportOps } from '@/contexts/TransportOpsContext';
@@ -28,7 +29,7 @@ import { societyStateCode, resolveStateCode, partyGstin } from '@/lib/gstStates'
 import { INDIAN_STATES } from '@/lib/constants';
 import { confirmAction } from '@/lib/confirmAction';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayStr();
 
 export default function Trips() {
   const { vehicles, trips, addTrip, recordTripCollection, deleteTrip } = useTransportOps();

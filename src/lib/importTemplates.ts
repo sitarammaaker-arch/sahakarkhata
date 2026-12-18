@@ -12,6 +12,7 @@
  * Example account names are the real, postable ones that exist in every society chart (Cash in Hand, Bank Account (Main), Individual Share
  * Capital, Statutory Reserve Fund, Admission Fee, Salary).
  */
+import { todayStr } from '@/lib/dateUtils';
 import type { LedgerAccount } from '@/types';
 import { matchImportAccount, candidateList } from '@/lib/importAccountMatch';
 import { tr, uiLanguage } from '@/lib/uiLang';
@@ -103,7 +104,7 @@ export function openingBalancesTemplate(): string {
 }
 
 const isRealDate = (iso: string): boolean => { const d = new Date(iso + 'T00:00:00Z'); return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso; };
-const isoDate = (s: string): string => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : new Date().toISOString().slice(0, 10));
+const isoDate = (s: string): string => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : todayStr());
 const plusDays = (iso: string, n: number): string => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /** The voucher template carries example dates INSIDE the society's current financial year (it starts on `fyStart`). */
@@ -273,7 +274,7 @@ export function validateAccountRow(row: Record<string, string>, rowNum: number, 
   return errors;
 }
 
-export function validateMemberRow(row: Record<string, string>, rowNum: number, today: string = new Date().toISOString().slice(0, 10)): RowError[] {
+export function validateMemberRow(row: Record<string, string>, rowNum: number, today: string = todayStr()): RowError[] {
   const errors: RowError[] = [];
   if (!row.member_id || row.member_id.startsWith('('))
     errors.push({ row: rowNum, field: 'member_id', message: tr(`Row ${rowNum}: member_id खाली है या example row है`, `Row ${rowNum}: member_id is blank or this is an example row`) });

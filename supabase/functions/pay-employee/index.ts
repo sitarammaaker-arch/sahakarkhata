@@ -16,6 +16,9 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
 import { TDS_FORMULAS, assertVerifiedLaw, resolveParam, resolveStatutory, ESI_FORMULAS, ESI_CODE_BY_TYPE, ER_FORMULAS, ER_ESI_CODE_BY_TYPE, ER_PF_CODE } from '../_shared/pay-core.mjs';
 
+// The server runs in UTC: between 00:00 and 05:30 in India its date is still yesterday.
+const istToday = (): string => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
 // SEC-03 (migration 085): a token that still owes a 2FA code gets nothing. getUser() verifies the
 // token; its payload is read only to refuse more (unreadable → pending).
 const mfaPending = (t: string): boolean => {
@@ -251,7 +254,7 @@ async function ensureSocietyComponents(tx: postgres.TransactionSql, societyId: s
   }
   // The defaults come from the DATED parameter table (lib/rules/epfEsi.ts) for TODAY — the one place a statutory number
   // changes. They are still only DEFAULTS, still unverified, and still the society's to confirm and edit (statutory-set).
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istToday();
   const seedRates: [string, number, string][] = [
     ['pf_rate', resolveParam('pf.employeeRate', today).value, 'PF employee contribution %'],
     ['employer_pf_rate', resolveParam('epf.employerRate', today).value, 'PF employer contribution % (EPS + EPF split)'],
@@ -371,9 +374,9 @@ Deno.serve(async (req: Request) => {
       if (!Number.isFinite(basicMinor) || basicMinor <= 0) return json(400, { error: 'amount must be a positive number (paise)' }, CORS);
       // The joining date is a FACT about this person that prints on their payslip and service record —
       // it must come from the caller, not a fixed epoch. Defaults to today when not supplied.
-      const joinDate = (body.dateOfJoin ?? '').trim() || new Date().toISOString().slice(0, 10);
+      const joinDate = (body.dateOfJoin ?? '').trim() || istToday();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(joinDate)) return json(400, { error: 'dateOfJoin must be YYYY-MM-DD' }, CORS);
-      if (joinDate > new Date().toISOString().slice(0, 10)) return json(400, { error: 'dateOfJoin cannot be in the future' }, CORS);
+      if (joinDate > istToday()) return json(400, { error: 'dateOfJoin cannot be in the future' }, CORS);
 
       const out = await sql.begin(async (tx: postgres.TransactionSql) => {
         const compIds = await ensureSocietyComponents(tx, societyId, su.id, rulesFloorFor(joinDate));
@@ -535,7 +538,7 @@ Deno.serve(async (req: Request) => {
       });
       // Say it NOW if the law for the current month is not verified — the run would refuse; better to know at the switch.
       let lawWarning: string | null = null;
-      if (enable) { try { assertVerifiedLaw('new', `${new Date().toISOString().slice(0, 7)}-01`); } catch (e) { lawWarning = String((e as Error)?.message ?? e); } }
+      if (enable) { try { assertVerifiedLaw('new', `${istToday().slice(0, 7)}-01`); } catch (e) { lawWarning = String((e as Error)?.message ?? e); } }
       return json(200, { ok: true, employeeId: empId, code, enabled: enable, changed: out.changed, lawWarning }, CORS);
     }
 
@@ -572,7 +575,7 @@ Deno.serve(async (req: Request) => {
       // The ESI wage limit / rates are dated data that no person has yet confirmed against the ESIC notification — say so at the switch.
       let lawWarning: string | null = null;
       if (enable) {
-        const month = `${new Date().toISOString().slice(0, 7)}-01`;
+        const month = `${istToday().slice(0, 7)}-01`;
         const bad = (resolveStatutory(month).unverified as string[]).filter((k) => k.startsWith('esi.'));
         if (bad.length) lawWarning = `ESI rates (${bad.join(', ')}) are not yet confirmed against the ESIC notification — applied as published in the ESIC employers' guide`;
       }
@@ -621,7 +624,7 @@ Deno.serve(async (req: Request) => {
       if (out instanceof Error) return json((out as Error & { status?: number }).status ?? 500, { error: out.message }, CORS);
       let lawWarning: string | null = null;
       if (enable) {
-        const month = `${new Date().toISOString().slice(0, 7)}-01`;
+        const month = `${istToday().slice(0, 7)}-01`;
         const bad = (resolveStatutory(month).unverified as string[]).filter((k) => k === 'pf.employerRate' || k === 'esi.employerRate' || k === 'esi.wageLimit');
         if (bad.length) lawWarning = `Employer rates (${bad.join(', ')}) are not yet confirmed against the notification text — applied as the Salary page applies them`;
       }
@@ -765,7 +768,7 @@ Deno.serve(async (req: Request) => {
       // earlier) cannot be stored. Say so plainly instead of surfacing a raw constraint error as a 500.
       const [open] = await sql`select effective_from::text as f from pay_config.structure_assignment
         where employee_id = ${empId} and society_id = ${societyId} and effective_to is null limit 1`;
-      const endsOn = last || new Date().toISOString().slice(0, 10);
+      const endsOn = last || istToday();
       if (open && endsOn <= String(open.f).slice(0, 10)) {
         return json(409, {
           error: `इस कर्मचारी की वेतन-संरचना ${String(open.f).slice(0, 10)} को बदली गई है, इसलिए आख़िरी कार्य-दिवस उससे बाद का होना चाहिए — कल फिर कोशिश करें। / The salary structure was changed on ${String(open.f).slice(0, 10)}; the last working day must be after it — try again tomorrow.`,
@@ -787,7 +790,7 @@ Deno.serve(async (req: Request) => {
     if (body.action === 'joining-set') {
       const empId = body.employeeId ?? '', d = (body.dateOfJoin ?? '').trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return json(400, { error: 'dateOfJoin must be YYYY-MM-DD' }, CORS);
-      if (d > new Date().toISOString().slice(0, 10)) return json(400, { error: 'dateOfJoin cannot be in the future' }, CORS);
+      if (d > istToday()) return json(400, { error: 'dateOfJoin cannot be in the future' }, CORS);
       const rows = await sql`update pay_core.employee set date_of_join = ${d}, updated_at = now(), updated_by = ${su.id}
         where id = ${empId} and society_id = ${societyId} returning id`;
       if (!rows.length) return json(404, { error: 'employee not found in your society' }, CORS);

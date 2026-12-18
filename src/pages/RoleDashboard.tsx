@@ -56,7 +56,7 @@ const RoleDashboard: React.FC = () => {
     const rec = getShareCapitalReconciliation();
     const cash = getAccountBalance(ACCOUNT_IDS.CASH);
     const bank = getBankAccountIds(accounts).reduce((s, id) => s + getAccountBalance(id), 0);
-    const asOf = new Date().toISOString().split('T')[0];
+    const asOf = todayStr();
     const complianceDue = complianceNotifications(buildComplianceCalendar(asOf, {
       hasEmployees: (employees || []).some(e => e.status === 'active'),
       tan: !!society.tan?.trim(), gstin: !!society.gstin?.trim(),

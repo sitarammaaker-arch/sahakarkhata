@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useMemo } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useHousingData } from '@/contexts/HousingDataContext';
@@ -25,7 +26,7 @@ export default function OutstandingRegister() {
   const { toast } = useToast();
   const hi = language === 'hi';
   const money = (n: number) => `₹${(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const today = () => new Date().toISOString().split('T')[0];
+  const today = () => todayStr();
 
   const [asOn, setAsOn] = useState(today());
   const [rate, setRate] = useState('21');

@@ -10,6 +10,7 @@
  * On Account (over the bills). Reused by ReceivePayment, MakePayment, and the Vouchers
  * page (compact mode) so the same flow is available "inside the voucher" like Tally.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { BankAccountSelect } from '@/components/BankAccountSelect';
 import { QuickCreateMaster, allowedQuickKinds } from '@/components/QuickCreateMaster';
@@ -33,7 +34,7 @@ import { getBankAccountIds } from '@/lib/storage';
 import { getOpenAdvances } from '@/lib/advances';
 import { confirmAction } from '@/lib/confirmAction';
 
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => todayStr();
 const fmt = (n: number) => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
 interface OpenItem { id: string; no: string; date: string; total: number; received: number; balance: number; }

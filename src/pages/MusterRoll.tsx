@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useMemo, useState } from 'react';
 import { Link } from '@/components/LocalLink';
 import { useData } from '@/contexts/DataContext';
@@ -17,7 +18,7 @@ import type { MusterEntry } from '@/types';
 import EntityExportButton from '@/components/export/EntityExportButton';
 import { confirmAction } from '@/lib/confirmAction';
 
-const thisMonth = new Date().toISOString().slice(0, 7); // current YYYY-MM
+const thisMonth = () => todayStr().slice(0, 7); // current YYYY-MM
 
 export default function MusterRoll() {
   const { workOrders, members, accounts, musterEntries, addMusterEntry, updateMusterEntry, deleteMusterEntry, payWages } = useData();
@@ -92,7 +93,7 @@ export default function MusterRoll() {
 
   const openPay = () => {
     setPayMode('cash'); setPayBankId(bankAccounts[0]?.id || '');
-    setPayDate(new Date().toISOString().slice(0, 10)); setPayRef(''); setPayRemarks('');
+    setPayDate(todayStr()); setPayRef(''); setPayRemarks('');
     const init: Record<string, { selected: boolean; amount: string }> = {};
     unpaidRows.forEach(r => { init[r.id] = { selected: true, amount: String(outstandingOf(r)) }; });
     setAlloc(init);

@@ -13,6 +13,7 @@
  * admin provisioning action (useDomainAccountProvisioning), no longer by a load-time seeder. The collection hot-path posting (which absorbs the existing MilkCollection
  * page — C-B) lands in D2.
  */
+import { todayStr } from '@/lib/dateUtils';
 import { tr } from '@/lib/uiLang';
 import type { LooseRow } from '@/lib/dbRow';
 import { voucherRefusedToast, inFlightToast } from '@/lib/voucherRefused';
@@ -669,7 +670,7 @@ export function DairyProvider({ children }: { children: ReactNode }) {
     const kindHi = cur.kind === 'bonus' ? 'बोनस' : 'लाभांश';
     if (!inFlight.begin(`dairy-distribution:${cur.id}`)) return sentinel;   // X-1: one save at a time for this record
     const voucher = addVoucher({
-      type: 'journal', date: args.resolutionDate || new Date().toISOString().slice(0, 10),
+      type: 'journal', date: args.resolutionDate || todayStr(),
       debitAccountId: distAcc, creditAccountId: payAcc, amount: cur.total,
       lines: legs.map(l => ({ id: crypto.randomUUID(), accountId: l.accountId, type: l.type, amount: l.amount })),
       narration: `${kindHi} वितरण — प्रस्ताव ${args.resolutionNo} — कुल ₹${cur.total} (${cur.lines.length} सदस्य)`,
@@ -738,7 +739,7 @@ export function DairyProvider({ children }: { children: ReactNode }) {
 
   const resolveMilkRate = useCallback(
     (args: { fat: number; snf: number; qty: number; date?: string; season?: string }) =>
-      priceMilk(rateCharts, { fat: args.fat, snf: args.snf, qty: args.qty, date: args.date || new Date().toISOString().slice(0, 10), season: args.season }),
+      priceMilk(rateCharts, { fat: args.fat, snf: args.snf, qty: args.qty, date: args.date || todayStr(), season: args.season }),
     [rateCharts],
   );
 

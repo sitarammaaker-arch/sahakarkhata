@@ -16,7 +16,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Shield, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { appropriationWaterfall } from '@/lib/appropriation';
 import { ucasReserveMinPct } from '@/lib/rules/ucas';
 import { statutoryLimits, appropriationIssues, hasVerifiedLimits, ACC_BAD_DEBT } from '@/lib/rules/statutoryLimits';
@@ -58,7 +58,7 @@ export const FundAppropriationPanel: React.FC<{ embedded?: boolean }> = ({ embed
 
   const fundName = (a: { name: string; nameHi?: string }) => (hi && a.nameHi) ? (a.nameHi || a.name) : a.name;
   // The society's statutory limits (jurisdiction from its state; verified figures only are law).
-  const limits = useMemo(() => statutoryLimits(society.state, new Date().toISOString().slice(0, 10)), [society.state]);
+  const limits = useMemo(() => statutoryLimits(society.state, todayStr()), [society.state]);
   const badDebtMinPct = limits.badDebtMin.verified ? limits.badDebtMin.pct : 0;
   const defaultRate = (id: string): string =>
     id === '1201' ? String(society.reserveFundPct ?? DEFAULT_RESERVE_PCT)
@@ -124,7 +124,7 @@ export const FundAppropriationPanel: React.FC<{ embedded?: boolean }> = ({ embed
       toast({ title: hi ? 'FY लॉक है' : 'FY Locked', description: hi ? 'वित्त वर्ष ऑडिट-लॉक है — आवंटन पोस्ट नहीं हो सकता।' : 'Cannot post while the Financial Year is audit-locked.', variant: 'destructive' });
       return;
     }
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
     let posted = 0;
     const failed: string[] = [];
     pendingFunds.forEach(f => {

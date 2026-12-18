@@ -21,7 +21,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { addHeader, addPageNumbers, addSignatureBlock, getSignatoryNames, pdfFileName, rightAlignAmountColumns } from '@/lib/pdf';
 import { downloadCSV, downloadExcelSingle } from '@/lib/exportUtils';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { fyRange } from '@/lib/analyticsMetrics';
 import { getVoucherLines } from '@/lib/voucherUtils';
 import { StatutoryAppropriationPanel } from '@/components/StatutoryAppropriationPanel';
@@ -109,13 +109,13 @@ export const ProfitDistributionPanel: React.FC<{ embedded?: boolean; section?: '
   const [bonusAmt, setBonusAmt]         = useState('');   // flat amount
   const [confirmOpen, setConfirmOpen]   = useState(false);
   const [payMode, setPayMode]           = useState<'cash' | 'bank'>('cash');
-  const [payDate, setPayDate]           = useState(() => new Date().toISOString().split('T')[0]);
+  const [payDate, setPayDate]           = useState(() => todayStr());
 
   const dividendRatePct = parseFloat(dividendRate) || 0;
   const bonusAmount     = parseFloat(bonusAmt) || 0;
   // Statutory dividend cap for the society's State — ENFORCED only when checked against the text
   // (Haryana Rules r.72(1): ≤10% p.a. of paid-up share capital).
-  const limits = useMemo(() => statutoryLimits(society.state, new Date().toISOString().slice(0, 10)), [society.state]);
+  const limits = useMemo(() => statutoryLimits(society.state, todayStr()), [society.state]);
   const dividendCapIssue = divPosted ? null : dividendRateIssue(limits, dividendRatePct);
 
   // ── Total share capital of active members ─────────────────────────────────
@@ -235,7 +235,7 @@ export const ProfitDistributionPanel: React.FC<{ embedded?: boolean; section?: '
 
   const handlePost = async () => {
     // RULE 6: nothing is written while the FY is audit-locked (the run is saved before the voucher).
-    if (guardPageWrite('create', new Date().toISOString().split('T')[0])) return;   // ARCH-07: role / FY lock / plan / period lock — the same refusals as every DataContext save. The run is saved BEFORE the voucher, so a refusal must come first.
+    if (guardPageWrite('create', todayStr())) return;   // ARCH-07: role / FY lock / plan / period lock — the same refusals as every DataContext save. The run is saved BEFORE the voucher, so a refusal must come first.
     // Guard: the statutory dividend cap (never post a dividend the law forbids).
     if (dividendCapIssue && effDividend > 0) {
       toast({ title: hi ? 'लाभांश दर क़ानूनी सीमा से अधिक' : 'Dividend rate above the legal cap', description: `${hi ? dividendCapIssue.hi : dividendCapIssue.en} (${dividendCapIssue.cite})`, variant: 'destructive', duration: 10000 });
@@ -250,7 +250,7 @@ export const ProfitDistributionPanel: React.FC<{ embedded?: boolean; section?: '
       });
       return;
     }
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
     let posted = 0;
 
     if (!divPosted && effDividend > 0) {

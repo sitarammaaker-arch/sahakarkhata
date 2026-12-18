@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useMemo } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useDairyData } from '@/contexts/DairyDataContext';
@@ -14,7 +15,7 @@ import EntityExportButton from '@/components/export/EntityExportButton';
 import { confirmAction } from '@/lib/confirmAction';
 
 const inr = (n: number) => `₹${(Number.isFinite(n) ? n : 0).toLocaleString('en-IN')}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayStr();
 
 export default function DairyInputs() {
   const { members, accounts } = useData();

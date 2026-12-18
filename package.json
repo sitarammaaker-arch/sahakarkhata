@@ -359,6 +359,7 @@
     "test:pdf-report-id-footer": "node scripts/test-pdf-report-id-footer.mjs",
     "test:report-signatures": "node scripts/test-report-signatures.mjs",
     "test:late-fee": "node scripts/test-late-fee.mjs",
+    "test:local-today": "node scripts/test-local-today.mjs",
     "test:advances": "node scripts/test-advances.mjs",
     "test:bill-balance": "node scripts/test-bill-balance.mjs",
     "test:export-naming": "node scripts/test-export-naming.mjs",

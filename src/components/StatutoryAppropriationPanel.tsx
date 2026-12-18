@@ -8,6 +8,7 @@
  * posting, refuses an invalid plan (cap breach) with the reason, and posts via the DataContext's
  * addStatutoryAppropriation — which carries all the guards + ledger + rollback.
  */
+import { todayStr } from '@/lib/dateUtils';
 import React, { useMemo, useState } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -38,7 +39,7 @@ const STEP_LABELS: Record<AppropriationStep, { hi: string; en: string }> = {
   carry_forward:    { hi: 'अग्रेनीत शेष', en: 'Carried Forward' },
 };
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => todayStr();
 
 export const StatutoryAppropriationPanel: React.FC = () => {
   const { society, accounts, getProfitLoss, getShareCapitalReconciliation, addStatutoryAppropriation } = useData();

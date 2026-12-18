@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CalendarClock, AlertTriangle, CheckCircle2, RotateCcw } from 'lucide-react';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { buildComplianceCalendar, type ComplianceCategory, type ComplianceStatus } from '@/lib/complianceCalendar';
 
 const CAT_LABEL: Record<ComplianceCategory, { hi: string; en: string; cls: string }> = {
@@ -48,7 +48,7 @@ const ComplianceCalendar: React.FC = () => {
   const filedIds = getComplianceFiledIds();
 
   const items = useMemo(() => {
-    const asOf = new Date().toISOString().split('T')[0];
+    const asOf = todayStr();
     const hasEmployees = (employees || []).some(e => e.status === 'active');
     return buildComplianceCalendar(asOf, {
       hasEmployees,

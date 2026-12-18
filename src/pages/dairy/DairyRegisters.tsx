@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useMemo } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useDairyData } from '@/contexts/DairyDataContext';
@@ -15,8 +16,8 @@ import { buildCollectionRegister, buildSettlementRegister, buildRecoverySummary,
 import { FileSpreadsheet, Download } from 'lucide-react';
 
 const inr = (n: number) => `₹${(Number.isFinite(n) ? n : 0).toLocaleString('en-IN')}`;
-const monthStart = () => { const d = new Date().toISOString().slice(0, 10); return d.slice(0, 8) + '01'; };
-const today = () => new Date().toISOString().slice(0, 10);
+const monthStart = () => { const d = todayStr(); return d.slice(0, 8) + '01'; };
+const today = () => todayStr();
 
 export default function DairyRegisters() {
   const { members } = useData();

@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useMemo } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useHousingData } from '@/contexts/HousingDataContext';
@@ -28,7 +29,7 @@ export default function FundStatement() {
   const { toast } = useToast();
   const hi = language === 'hi';
   const money = (n: number) => `₹${(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const today = () => new Date().toISOString().split('T')[0];
+  const today = () => todayStr();
 
   const funds = useMemo(() => accounts.filter(isFundAccount), [accounts]);
   // RPT-20 (audit 2026-11-17): the counted vouchers only (not pending / rejected / cancelled) — the SAME set the Fund

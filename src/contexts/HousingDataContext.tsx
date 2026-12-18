@@ -13,6 +13,7 @@
  * same posting (Dr 3303 Maintenance Receivable / Cr 4101 Maintenance Charges), same
  * idempotent bill-run, same cascade-on-delete — only the home of the state changed.
  */
+import { todayStr } from '@/lib/dateUtils';
 import { tr } from '@/lib/uiLang';
 import type { LooseRow } from '@/lib/dbRow';
 import { voucherRefusedToast, inFlightToast } from '@/lib/voucherRefused';
@@ -319,7 +320,7 @@ export function HousingProvider({ children }: { children: ReactNode }) {
     }
     const targets = housingFlats.filter(f => !f.isDeleted && (f.monthlyMaintenance || 0) > 0 && (!data.flatIds || data.flatIds.includes(f.id)));
     const billed = new Set(maintenanceBills.filter(b => !b.isDeleted && b.period === data.period).map(b => b.flatId));
-    const date = data.date || new Date().toISOString().split('T')[0];
+    const date = data.date || todayStr();
     const created: MaintenanceBill[] = [];
     const lid = () => crypto.randomUUID();
     // X-1: each bill is written in ITS voucher's onSaved; the run holds one in-flight key until every voucher answered

@@ -23,13 +23,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Milk, Plus, Trash2, Printer } from 'lucide-react';
 import { printMilkSlip } from '@/lib/dairy/slip';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { WhatsAppShareButton } from '@/components/WhatsAppShareButton';
 import { milkSlipMessage } from '@/lib/whatsappReminders';
 import type { MilkEntry, MilkShift, MilkQualityDecision } from '@/types';
 
 const inr = (n: number) => `₹${(Number.isFinite(n) ? n : 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayStr();
 
 const MilkCollection: React.FC = () => {
   const { members, society } = useData();

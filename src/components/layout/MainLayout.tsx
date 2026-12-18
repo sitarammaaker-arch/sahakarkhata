@@ -13,7 +13,7 @@ import OfflineBanner from '@/components/OfflineBanner';
 import EmailVerifyBanner from '@/components/EmailVerifyBanner';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { fmtDate } from '@/lib/dateUtils';
+import { fmtDate, todayStr } from '@/lib/dateUtils';
 import { useLocation } from 'react-router-dom';
 import { useNavPrefs } from '@/hooks/useNavPrefs';
 import { recordableModule } from '@/lib/navigation';
@@ -81,7 +81,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             <span className="font-semibold text-sm">{(hi ? (society.nameHi || society.name) : society.name) || society.name}</span>
             {society.registrationNo && <> · {hi ? 'पंजी. सं.' : 'Reg. No'}: {society.registrationNo}</>}
             {society.financialYear && <> · FY: {society.financialYear}</>}
-            {' · '}{hi ? 'छापा गया' : 'Printed'}: {fmtDate(new Date().toISOString().slice(0, 10))}
+            {' · '}{hi ? 'छापा गया' : 'Printed'}: {fmtDate(todayStr())}
           </div>
           <div className="print:hidden">
             <OfflineBanner />

@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dateUtils';
 import { useState, useEffect } from 'react';
 import { useData } from '@/contexts/DataContext';
 import { useMarketingData } from '@/contexts/MarketingDataContext';
@@ -72,7 +73,7 @@ export default function ProcurementLots() {
   const onWeight = (g: string, t: string) => { setGrossW(g); setTareW(t); const n = netWeight(Number(g), Number(t)); if (n != null) setQty(String(n)); };
   const [rate, setRate] = useState('');
   // Batch B: the business date of the purchase (back-dating allowed within the open FY/period). Sticky.
-  const [lotDate, setLotDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [lotDate, setLotDate] = useState(() => todayStr());
   const [mspAuto, setMspAuto] = useState(false);
 
   // Auto-fill the MSP rate from the effective rate master when crop + season are both chosen.
@@ -301,7 +302,7 @@ export default function ProcurementLots() {
     const info = payInfo(lotId);
     if (!info) return;
     setPayEvId(info.ev.id); setPayOutstanding(info.outstanding);
-    setPayAmount(String(info.outstanding)); setPayDate(new Date().toISOString().split('T')[0]);
+    setPayAmount(String(info.outstanding)); setPayDate(todayStr());
     setPayMode('cash'); setPayBankId(bankAccounts[0]?.id || ''); setPayAgencyId(agencyAccounts[0]?.id || ''); setPayRef(''); setPayRemarks('');
     setPayOpen(true);
   };
@@ -416,7 +417,7 @@ export default function ProcurementLots() {
   const payableLots = procurementLots.filter(l => !l.cancelledAt && settlementForLot(l.id)?.status === 'approved' && (payInfo(l.id)?.outstanding ?? 0) > 0.005);
   const openBulk = () => {
     const sel: Record<string, boolean> = {}; for (const l of payableLots) sel[l.id] = true;
-    setBulkSel(sel); setBulkMode('bank'); setBulkBank(bankAccounts[0]?.id || ''); setBulkDate(new Date().toISOString().slice(0, 10)); setBulkRef(bulkBatchRef()); setBulkOpen(true);
+    setBulkSel(sel); setBulkMode('bank'); setBulkBank(bankAccounts[0]?.id || ''); setBulkDate(todayStr()); setBulkRef(bulkBatchRef()); setBulkOpen(true);
   };
   const bulkRows = payableLots.filter(l => bulkSel[l.id]).map(l => ({ lotId: l.id, engineVoucherId: payInfo(l.id)!.ev.id, outstanding: payInfo(l.id)!.outstanding }));
   const bulkPlan = planBulkPayment(bulkRows);
@@ -504,7 +505,7 @@ export default function ProcurementLots() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>{hi ? 'खरीद की तारीख' : 'Purchase date'}</Label>
-              <Input type="date" value={lotDate} max={new Date().toISOString().slice(0, 10)} onChange={e => setLotDate(e.target.value)} />
+              <Input type="date" value={lotDate} max={todayStr()} onChange={e => setLotDate(e.target.value)} />
               <p className="text-[11px] text-muted-foreground">{hi ? 'J-Form और बहीखाते की पोस्टिंग इसी तारीख की होगी।' : 'The J-Form posting is dated with this day.'}</p>
             </div>
             <div className="space-y-2">
