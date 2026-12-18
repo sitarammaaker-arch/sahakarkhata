@@ -29,6 +29,7 @@ import { fmtDateTime } from '@/lib/dateUtils';
 import { PLAN_CATALOG, priceLabel } from '@/lib/plans';
 import { UserRole } from '@/types';
 import { confirmAction, noticeAction } from '@/lib/confirmAction';
+import { isLastAdminRefusal, removesLastAdmin } from '@/lib/lastAdmin';
 
 const USERS_KEY = 'sahayata_app_users';
 
@@ -187,9 +188,19 @@ export default function UserManagement() {
     return Object.keys(e).length === 0;
   };
 
+  const lastAdminText = hi
+    ? 'यह समिति का इकलौता चालू Admin है। इसे बंद करने या भूमिका बदलने पर कोई भी समिति नहीं सँभाल पाएगा। पहले किसी दूसरे को Admin बनाएँ।'
+    : 'This is the only active Admin of the society. Switching it off or changing its role would leave nobody in charge. Make someone else an Admin first.';
+
   const handleSave = async () => {
     if (!validate()) return;
     setSaveError('');
+
+    // Before anything is sent — the email change below goes first and must not land on a refused edit.
+    if (editing && removesLastAdmin(users, editing.id, form)) {
+      setSaveError(lastAdminText);
+      return;
+    }
 
     // Phase 2a-2: enforce the plan's seat cap on NEW users (client affordance; the
     // server RPC hardens this in a later slice). null = unlimited (legacy/pro).
@@ -323,6 +334,7 @@ export default function UserManagement() {
     } catch (err: unknown) {
       const e = err as { message?: string; details?: string; hint?: string; code?: string };
       const msg = e?.message || e?.details || e?.hint || JSON.stringify(err);
+      if (isLastAdminRefusal(msg)) { setSaveError(lastAdminText); return; }
       setSaveError(hi ? `त्रुटि: ${msg}` : `Error: ${msg}`);
     }
   };
@@ -331,6 +343,14 @@ export default function UserManagement() {
     const u = users.find(x => x.id === id);
     if (!u) return;
     const newVal = !u.isActive;
+    const refuseLastAdmin = () => toast({ title: hi ? 'इकलौता Admin बंद नहीं हो सकता' : 'The only Admin cannot be switched off', description: lastAdminText, variant: 'destructive', duration: 12000 });
+    if (removesLastAdmin(users, id, { role: u.role, isActive: newVal })) { refuseLastAdmin(); return; }
+    // Your own login: you are signed out of the society at once and cannot switch it back on yourself.
+    if (!newVal && (u.email || '').toLowerCase() === (currentUser?.email || '').toLowerCase() && !(await confirmAction({
+      title: hi ? 'अपना ही लॉगिन बंद करें?' : 'Switch off your own login?',
+      description: hi ? 'इसके बाद आप लॉगिन नहीं कर पाएँगे। इसे दोबारा केवल कोई दूसरा Admin चालू कर सकेगा।' : 'You will not be able to log in. Only another Admin can switch it back on.',
+      confirmLabel: hi ? 'हाँ, बंद करें' : 'Yes, switch off',
+    }))) return;
     const apply = (val: boolean) => {
       const next = users.map(x => x.id === id ? { ...x, isActive: val } : x);
       setUsers(next);
@@ -342,14 +362,17 @@ export default function UserManagement() {
     // showed the user as Inactive while their login kept working. `.select('id')` makes a refusal by RLS
     // (0 rows changed, no error) visible too. On any failure the switch goes back and the admin is told.
     let failed = false;
+    let lastAdmin = false;
     try {
       const { data, error } = await supabase.from('society_users').update({ is_active: newVal }).eq('id', id).select('id');
       failed = !!error || !data || data.length === 0;
+      lastAdmin = isLastAdminRefusal(error?.message);   // the server's count is the true one (this list may be old)
     } catch {
       failed = true;
     }
     if (failed) {
       apply(!newVal);
+      if (lastAdmin) { refuseLastAdmin(); return; }
       toast({
         title: hi ? 'बदलाव सेव नहीं हुआ' : 'Change was not saved',
         description: newVal

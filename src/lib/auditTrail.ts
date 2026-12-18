@@ -40,7 +40,7 @@ export const ACTION_LABEL: Record<string, [string, string]> = {
 export const ENTITY_LABEL: Record<string, [string, string]> = {
   voucher: ['Voucher', 'वाउचर'], member: ['Member', 'सदस्य'], deposit: ['Deposit', 'जमा'], stockMovement: ['Stock movement', 'स्टॉक आवाजाही'],
   loan: ['Loan', 'ऋण'], asset: ['Asset', 'परिसंपत्ति'], sale: ['Sale', 'बिक्री'], purchase: ['Purchase', 'खरीद'], employee: ['Employee', 'कर्मचारी'],
-  compliance: ['Compliance', 'अनुपालन'], auditObjection: ['Audit objection', 'ऑडिट आपत्ति'], export: ['Export', 'निर्यात'], backup: ['Backup', 'बैकअप'], restore: ['Restore', 'पुनर्स्थापना'],
+  society: ['Society settings', 'समिति सेटिंग'], compliance: ['Compliance', 'अनुपालन'], auditObjection: ['Audit objection', 'ऑडिट आपत्ति'], export: ['Export', 'निर्यात'], backup: ['Backup', 'बैकअप'], restore: ['Restore', 'पुनर्स्थापना'],
 };
 export const actionLabel = (a: string, hi: boolean) => (ACTION_LABEL[a] ? ACTION_LABEL[a][hi ? 1 : 0] : a);
 export const entityLabel = (e: string, hi: boolean) => (ENTITY_LABEL[e] ? ENTITY_LABEL[e][hi ? 1 : 0] : e);
