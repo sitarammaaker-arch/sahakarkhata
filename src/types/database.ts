@@ -2193,6 +2193,233 @@ export type Database = {
           },
         ]
       }
+      firm_access_switch: {
+        Row: {
+          changed_at: string
+          enabled: boolean
+          id: boolean
+          note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          enabled?: boolean
+          id?: boolean
+          note?: string | null
+        }
+        Update: {
+          changed_at?: string
+          enabled?: boolean
+          id?: boolean
+          note?: string | null
+        }
+        Relationships: []
+      }
+      firm_active_society: {
+        Row: {
+          firm_user_id: string
+          link_id: string
+          opened_at: string
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          firm_user_id: string
+          link_id: string
+          opened_at?: string
+          session_id: string
+        }
+        Update: {
+          firm_user_id?: string
+          link_id?: string
+          opened_at?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_active_society_firm_user_id_fkey"
+            columns: ["firm_user_id"]
+            isOneToOne: false
+            referencedRelation: "firm_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_active_society_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "firm_society_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_society_links: {
+        Row: {
+          approved_at: string
+          approved_by: string | null
+          consent_version: string | null
+          ended_at: string | null
+          ended_by: string | null
+          ended_reason: string | null
+          firm_id: string
+          id: string
+          kind: string
+          society_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approved_by?: string | null
+          consent_version?: string | null
+          ended_at?: string | null
+          ended_by?: string | null
+          ended_reason?: string | null
+          firm_id: string
+          id?: string
+          kind: string
+          society_id: string
+          status?: string
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string | null
+          consent_version?: string | null
+          ended_at?: string | null
+          ended_by?: string | null
+          ended_reason?: string | null
+          firm_id?: string
+          id?: string
+          kind?: string
+          society_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_society_links_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_society_links_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_staff_access: {
+        Row: {
+          firm_user_id: string
+          granted_at: string
+          link_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          firm_user_id: string
+          granted_at?: string
+          link_id: string
+        }
+        Update: {
+          firm_user_id?: string
+          granted_at?: string
+          link_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_staff_access_firm_user_id_fkey"
+            columns: ["firm_user_id"]
+            isOneToOne: false
+            referencedRelation: "firm_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_staff_access_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "firm_society_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_users: {
+        Row: {
+          created_at: string
+          email: string
+          firm_id: string
+          id: string
+          is_active: boolean
+          mfa_enabled: boolean
+          name: string
+          role: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          firm_id: string
+          id?: string
+          is_active?: boolean
+          mfa_enabled?: boolean
+          name: string
+          role: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          firm_id?: string
+          id?: string
+          is_active?: boolean
+          mfa_enabled?: boolean
+          name?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_users_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firms: {
+        Row: {
+          code: string
+          created_at: string
+          declaration: string | null
+          declared_at: string | null
+          id: string
+          kind: string
+          name: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string
+          created_at?: string
+          declaration?: string | null
+          declared_at?: string | null
+          id?: string
+          kind: string
+          name: string
+          status?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          declaration?: string | null
+          declared_at?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          status?: string
+        }
+        Relationships: []
+      }
       godowns: {
         Row: {
           address: string | null
@@ -8587,6 +8814,15 @@ export type Database = {
         }
         Returns: Json
       }
+      _firm_guard_table: { Args: { p_table: string }; Returns: undefined }
+      _firm_open_society: { Args: Record<PropertyKey, never>; Returns: string }
+      _firm_session_society: {
+        Args: { p_email: string; p_session: string }
+        Returns: {
+          role: string
+          society_id: string
+        }[]
+      }
       _fy_balances: {
         Args: { p_as_of: string; p_sid: string }
         Returns: {
@@ -9311,6 +9547,73 @@ export type Database = {
         Args: { p_compliance_due: number; p_day: string; p_society_id: string }
         Returns: number
       }
+      firm_access_set: {
+        Args: { p_note: string; p_on: boolean }
+        Returns: string
+      }
+      firm_admin_add_user: {
+        Args: {
+          p_email: string
+          p_firm_code: string
+          p_name: string
+          p_role?: string
+        }
+        Returns: string
+      }
+      firm_admin_create: {
+        Args: {
+          p_declaration?: string
+          p_kind: string
+          p_name: string
+          p_owner_email: string
+          p_owner_name: string
+        }
+        Returns: string
+      }
+      firm_admin_link: {
+        Args: {
+          p_approved_by: string
+          p_consent_version: string
+          p_firm_code: string
+          p_kind: string
+          p_society_id: string
+        }
+        Returns: string
+      }
+      firm_admin_staff_access: {
+        Args: { p_email: string; p_on: boolean; p_society_id: string }
+        Returns: string
+      }
+      firm_admin_unlink: {
+        Args: {
+          p_by: string
+          p_firm_code: string
+          p_reason: string
+          p_society_id: string
+        }
+        Returns: string
+      }
+      firm_close_society: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      firm_mfa_enroll: {
+        Args: { p_code: string; p_secret: string }
+        Returns: boolean
+      }
+      firm_mfa_gen_recovery: { Args: { p_code: string }; Returns: string[] }
+      firm_mfa_verify: { Args: { p_code: string }; Returns: boolean }
+      firm_mfa_verify_recovery: { Args: { p_code: string }; Returns: boolean }
+      firm_my_societies: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          kind: string
+          society_id: string
+          society_name: string
+        }[]
+      }
+      firm_my_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      firm_open_society: { Args: { p_society_id: string }; Returns: Json }
       get_all_societies: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9393,6 +9696,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      jwt_is_firm: { Args: Record<PropertyKey, never>; Returns: boolean }
       jwt_mfa_pending: { Args: Record<PropertyKey, never>; Returns: boolean }
       ledger_drift: {
         Args: { p_sid?: string }
