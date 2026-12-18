@@ -13,7 +13,7 @@ export const HELP_EN_PART2: Record<string, HelpTaskEn> = {
       'Check the **Date** — the default is today; enter the day the money was actually received.',
       'In the **Open Bills** table, enter in the **"Now"** column against each bill the amount received for that bill (partial is fine; it will not accept more than the outstanding amount).',
       'If you received a large sum at once, enter it in **"Total amount (auto-split)"** and click **"Split oldest-first"** — the app allocates it starting from the oldest bill; any amount left over goes to "On Account" automatically.',
-      'If the money is not against any bill (for example an advance), enter it in **"Extra (no bill)"** and under **"Treat as"** choose **"Advance"** or **"On Account"**.',
+      'If the money is not against any bill (for example an advance), enter it in **"Extra (no bill)"** and under **"Treat as"** choose **"Advance"** or **"On Account"**. When the bill is made, set it against the bill in Vouchers → **"Apply / return an advance"**.',
       'Under **Payment mode** choose **"Cash"** or **"Bank"**; if you choose Bank, also select the **"Bank account"**. If you like, write the cheque no. etc. in **"Narration (optional)"**.',
       'Check "Total received" at the bottom and click **"Record Payment"** — the "✅ Receipt recorded" toast shows the receipt (receipt voucher) number.',
     ],
@@ -22,7 +22,8 @@ export const HELP_EN_PART2: Record<string, HelpTaskEn> = {
     ],
     faqs: [
       { q: 'What if the customer paid only half, not the full amount?', a: 'Record what you received — the rest stays outstanding automatically.' },
-      { q: 'How do I take an advance without a bill?', a: 'Enter the amount in the On-Account/Advance field; you can adjust it against a later bill.' },
+      { q: 'How do I take an advance without a bill?', a: 'Open Vouchers → "Advance received" and enter the amount. When the bill is made, open Vouchers → "Apply / return an advance", pick the customer, enter the amount against the bill and click "Apply to bills". Nothing is posted to the bank again.' },
+      { q: 'The order was cancelled. How do I return the advance?', a: 'Open Vouchers → "Apply / return an advance", pick the customer, fill in the amount, date and bank under "Advance returned to customer" and click "Record refund".' },
       { q: 'What is the difference between "Advance" and "On Account"?', a: 'As the app uses them: Advance = money taken before the bill is made; On Account = money received, but it is not yet known which bill it is for. Both are credited to the customer\'s account.' },
       { q: 'What if a receipt was recorded with the wrong customer/amount?', a: 'This creates a receipt voucher — find it in the voucher list and correct or cancel it (if the financial year or period is locked, talk to the admin first).' },
     ],
@@ -47,7 +48,7 @@ export const HELP_EN_PART2: Record<string, HelpTaskEn> = {
       'Select the supplier from the **Supplier** dropdown ("Select supplier…") — suppliers with unpaid purchase bills show "(N outstanding)" next to their name.',
       'Enter the **Date** on which the payment was made (default today).',
       'In the **Open Bills** table, enter the amount in **"Now"** for the bill you are paying — or fill **"Total amount (auto-split)"** and click **"Split oldest-first"**.',
-      'If you are paying before the bill is made, enter the amount in **"Extra (no bill)"** and under **"Treat as"** choose **"Advance"** or **"On Account"**.',
+      'If you are paying before the bill is made, enter the amount in **"Extra (no bill)"** and under **"Treat as"** choose **"Advance"** or **"On Account"**. When the bill is made, set it against the bill in Vouchers → **"Apply / return an advance"**.',
       'Under **Payment mode** choose **"Cash"** or **"Bank"**; for Bank, select in **"Bank account"** the same bank the money went from. Write the cheque/UTR no. in **"Narration (optional)"**.',
       'Check "Total payment" and click **"Record Payment"** — the "✅ Payment recorded" toast shows the payment voucher number.',
     ],
@@ -55,7 +56,7 @@ export const HELP_EN_PART2: Record<string, HelpTaskEn> = {
       'Choosing the wrong bank account for a bank payment — this will upset the bank book reconciliation (BRS).',
     ],
     faqs: [
-      { q: 'How do I make an advance payment without a bill?', a: 'Enter the amount in the On-Account/Advance field; it will be adjusted against a later bill.' },
+      { q: 'How do I make an advance payment without a bill?', a: 'Open Vouchers → "Advance paid" and enter the amount. When the bill comes, open Vouchers → "Apply / return an advance", choose "Supplier" and set it against the bill.' },
       { q: 'The supplier is not in the list at all?', a: 'First add that supplier to the supplier list; after that it will appear here in the dropdown. A supplier with no outstanding bill can also be given an advance.' },
     ],
     troubleshooting: [

@@ -50,6 +50,14 @@ const MESSAGES: Record<string, string> = {
   account_not_found: 'इस वाउचर का कोई खाता cloud पर नहीं है (या किसी और समिति का है) — page refresh करके खाता फिर से चुनें।',
   // 184 / SEC-09
   subscription_expired: 'आपका trial / plan समाप्त हो गया है, इसलिए नई एंट्री रुकी है। डेटा सुरक्षित है — रिपोर्ट और export चालू हैं। User Management से plan लेते ही एंट्री फिर शुरू हो जाएगी।',
+  // 210 · advances set against bills
+  advance_bad_request: 'अग्रिम समायोजन की जानकारी सही नहीं है — page refresh करके फिर करें।',
+  advance_not_available: 'यह अग्रिम अब उपलब्ध नहीं है — वाउचर रद्द, reverse या स्वीकृति के लिए रुका हो सकता है। Page refresh करें।',
+  advance_bill_not_found: 'यह बिल इसी पार्टी का नहीं मिला — page refresh करें।',
+  advance_exceeds_balance: 'रकम बचे हुए अग्रिम से ज़्यादा है — हो सकता है किसी और ने इसे अभी लगा या लौटा दिया हो। Page refresh करें।',
+  advance_exceeds_bill: 'रकम बिल के बकाया से ज़्यादा है — page refresh करके बकाया देखें।',
+  advance_not_found: 'यह समायोजन नहीं मिला — page refresh करें।',
+  bill_voucher_amount: 'यह पैसा बिलों से जुड़ा है — रकम बदलने के लिए वाउचर रद्द करके दोबारा दर्ज करें।',
 };
 
 const MESSAGES_EN: Record<string, string> = {
@@ -86,6 +94,14 @@ const MESSAGES_EN: Record<string, string> = {
   account_not_found: 'An account on this voucher is not on the cloud (or belongs to another society) — refresh the page and pick the account again.',
   // 184 / SEC-09
   subscription_expired: 'Your trial / plan has ended, so new entries are paused. Your data is safe — reports and export still work. Entries resume as soon as you buy a plan in User Management.',
+  // 210 · advances set against bills
+  advance_bad_request: 'The advance adjustment is not valid — refresh the page and try again.',
+  advance_not_available: 'This advance is no longer available — its voucher may be cancelled, reversed or waiting for approval. Refresh the page.',
+  advance_bill_not_found: 'This bill was not found for this party — refresh the page.',
+  advance_exceeds_balance: 'The amount is more than the advance left — someone may have just used or returned it. Refresh the page.',
+  advance_exceeds_bill: 'The amount is more than the bill still owes — refresh the page to see the balance.',
+  advance_not_found: 'This adjustment was not found — refresh the page.',
+  bill_voucher_amount: 'This money is linked to bills — to change the amount, cancel the voucher and record it again.',
 };
 
 export function postVoucherMessage(code: string | null, raw?: string): string {

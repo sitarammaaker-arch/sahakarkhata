@@ -304,6 +304,40 @@ const purchaseReturn: EntityDescriptor = {
   ],
 };
 
+// ─── bill_advance_adjustments (migration 210) ────────────────────────────────────────
+// How much of an advance voucher pays which bill. No ledger effect; without it a restored society's paid bills would
+// show as outstanding again.
+const billAdvance: EntityDescriptor = {
+  key: 'bill_advance',
+  table: 'bill_advance_adjustments',
+  domain: 'trade',
+  label: 'Advances Set Against Bills',
+  labelHi: 'बिल में लगाए अग्रिम',
+  minRole: 'viewer',
+  scope: 'society',
+  nature: 'transaction',
+  dependsOn: ['society', 'voucher', 'sale', 'purchase', 'sales_return', 'purchase_return'],
+  naturalKey: ['id'],
+  softDeleteField: 'isDeleted',
+  formats: ['csv', 'xlsx', 'json'],
+  backupPolicy: 'full',
+  columns: [
+    c('id', 'ID', 'आईडी', { defaultVisible: false }),
+    c('side', 'Bill Type', 'बिल प्रकार', { type: 'enum' }),
+    c('billNo', 'Bill No.', 'बिल संख्या'),
+    money('amount', 'Amount', 'राशि'),
+    internal('partyId', 'Party', 'पार्टी'),
+    internal('voucherId', 'Advance Voucher', 'अग्रिम वाउचर'),
+    internal('billId', 'Bill', 'बिल'),
+    c('createdBy', 'Applied By', 'लगाने वाला'),
+    c('createdAt', 'Applied At', 'लगाने का समय', { type: 'date' }),
+    internal('isDeleted', 'Removed', 'हटाया गया'),
+    internal('deletedAt', 'Removed At', 'हटाने का समय', { type: 'date' }),
+    internal('deletedBy', 'Removed By', 'हटाने वाला'),
+    internal('deletedReason', 'Removal Reason', 'हटाने का कारण'),
+  ],
+};
+
 // ─── hsn_master ──────────────────────────────────────────────────────────────────────
 // Per-society, NOT global: the table carries society_id.
 const hsn: EntityDescriptor = {
@@ -359,5 +393,5 @@ const partyIdentity: EntityDescriptor = {
 };
 
 export const TRADE_ENTITIES: EntityDescriptor[] = [
-  supplier, customer, sale, purchase, salesReturn, purchaseReturn, hsn, partyIdentity,
+  supplier, customer, sale, purchase, salesReturn, purchaseReturn, billAdvance, hsn, partyIdentity,
 ];

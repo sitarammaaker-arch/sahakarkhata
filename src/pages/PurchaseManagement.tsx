@@ -76,8 +76,8 @@ const paymentModeLabel: Record<PaymentMode, { hi: string; en: string }> = {
 const PurchaseManagement: React.FC = () => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
-  const { purchases, stockItems, suppliers, accounts, addPurchase, updatePurchase, deletePurchase, addStockItem, society, matchesActiveBranch, vouchers } = useData();
-  const { purchaseReturns } = useConsumerData();
+  const { purchases, stockItems, suppliers, accounts, addPurchase, updatePurchase, deletePurchase, addStockItem, society, matchesActiveBranch } = useData();
+  const { purchaseReturns, billVouchers } = useConsumerData();
   const { toast } = useToast();
 
   // ── New Purchase form state ───────────────────────────────────────────────
@@ -458,7 +458,7 @@ const PurchaseManagement: React.FC = () => {
         grandTotal: purchase.grandTotal || purchase.netAmount,
         paymentMode: purchase.paymentMode,
         paymentStatus: purchase.paymentMode === 'credit'
-          ? getBillPaymentState({ id: purchase.id, date: purchase.date, total: purchase.grandTotal ?? purchase.netAmount ?? 0 }, vouchers, getPurchaseReturnedMap(purchaseReturns)[purchase.id] || 0)
+          ? getBillPaymentState({ id: purchase.id, date: purchase.date, total: purchase.grandTotal ?? purchase.netAmount ?? 0 }, billVouchers, getPurchaseReturnedMap(purchaseReturns)[purchase.id] || 0)
           : undefined,
         creditDays: purchase.creditDays,
         dueDate: purchase.dueDate,

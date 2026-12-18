@@ -33,7 +33,7 @@ export const MARKETING_TABLES = [
 
 /** ConsumerDataContext tables (applyLoadsTogether). */
 export const CONSUMER_TABLES = [
-  'consumer_price_lists', 'sales_returns', 'purchase_returns', 'consumer_patronage_runs', 'consumer_purchase_orders',
+  'consumer_price_lists', 'sales_returns', 'purchase_returns', 'consumer_patronage_runs', 'consumer_purchase_orders', 'bill_advance_adjustments',
 ] as const;
 
 export const SKIPPABLE_TABLES: readonly string[] = [...SIDE_LOAD_TABLES, ...MARKETING_TABLES, ...CONSUMER_TABLES];

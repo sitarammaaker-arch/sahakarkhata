@@ -38,6 +38,7 @@ import { resolveFarmerPaymentCredit } from '@/lib/procurement/farmerPaymentMode'
 import { toMinor, toRupees, addMinor, subMinor, sumMinor, type Minor } from '@/lib/money';
 import { salaryAccrualLines, salaryAccrualChanged } from '@/lib/payroll/accrualLines';
 import { CORE_PARTS, setLoadFailures, refuseIfWriteBlocked } from '@/lib/connectivity/writeBlock';
+import { isBillWiseVoucher } from '@/lib/advances';
 import { findVoucherOwner, figureAfterCancel, type VoucherOwnerCheck, type VoucherCancelFollower } from '@/lib/voucherOwnership';
 import { buildMemberShareLedger } from '@/lib/memberSnapshot';
 import { reportError } from '@/lib/errorReporting';
@@ -2674,6 +2675,20 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           { id: crypto.randomUUID(), accountId: dr, type: 'Dr', amount: amt },
           { id: crypto.randomUUID(), accountId: cr, type: 'Cr', amount: amt },
         ];
+      }
+    }
+
+    // A bill-wise receipt / payment carries how much went to each bill: changing its amount or party here would leave
+    // the bills paid by money the ledger no longer has. (Migration 210 refuses the amount on the server too.)
+    if (isBillWiseVoucher(current)) {
+      const partyLegs = (v: Voucher) => getVoucherLines(v).filter(l => l.type === (current.type === 'receipt' ? 'Cr' : 'Dr')).map(l => `${l.accountId}:${toMinor(l.amount)}`).sort().join('|');
+      if (updatedVoucher.type !== current.type || partyLegs(updatedVoucher) !== partyLegs(current)) {
+        toastRef.current({
+          title: tr('रकम या पार्टी यहाँ नहीं बदलेगी', 'Amount or party cannot be changed here'),
+          description: tr('यह पैसा बिलों से जुड़ा है। इस वाउचर को रद्द करें और सही रकम से दोबारा दर्ज करें। तारीख, टिप्पणी और बैंक बदल सकते हैं।', 'This money is linked to bills. Cancel this voucher and record it again with the right amount. The date, narration and bank can be changed.'),
+          variant: 'destructive', duration: 12000,
+        });
+        return false;
       }
     }
 

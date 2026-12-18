@@ -105,12 +105,13 @@ export interface Voucher {
 }
 
 /** Tally "Method of Adjustment": settle a specific bill, or hold as advance / on-account. */
-export type BillMethod = 'against' | 'advance' | 'on-account';
+export type BillMethod = 'against' | 'advance' | 'on-account' | 'refund';
 
 /**
  * One allocation line of a bill-wise receipt/payment voucher.
  * - method 'against'  → applies `amount` to the bill identified by billId/saleId.
  * - method 'advance' | 'on-account' → unallocated credit held on the party (no bill id).
+ * - method 'refund' → on an 'advance-refund' voucher: returns `amount` of the advance voucher `sourceVoucherId`.
  *
  * `saleId`/`saleNo` are kept for back-compat with already-saved sales receipts;
  * `billId`/`billNo` are the generic form (a sale OR purchase id). Use the helpers in
@@ -123,6 +124,24 @@ export interface BillAllocation {
   billNo?: string;
   amount: number;
   method?: BillMethod;
+  sourceVoucherId?: string;
+}
+
+/** Migration 210: part of an advance voucher set against a later bill. Written only by the server; no ledger effect. */
+export interface BillAdvanceAdjustment {
+  id: string;
+  side: 'sale' | 'purchase';
+  partyId: string;
+  voucherId: string;
+  billId: string;
+  billNo?: string;
+  amount: number;
+  createdBy?: string;
+  createdAt: string;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
+  deletedReason?: string | null;
 }
 
 export type ObjectionStatus = 'pending' | 'partial' | 'rectified';

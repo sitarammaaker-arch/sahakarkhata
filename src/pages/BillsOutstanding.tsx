@@ -40,8 +40,8 @@ interface FeeRow { party: string; no: string; dueDate: string; lateDays: number;
 
 const BillsOutstanding: React.FC = () => {
   const { language } = useLanguage();
-  const { society, customers, suppliers, sales, purchases, vouchers, updateSociety } = useData();
-  const { salesReturns, purchaseReturns } = useConsumerData();
+  const { society, customers, suppliers, sales, purchases, updateSociety } = useData();
+  const { salesReturns, purchaseReturns, billVouchers: vouchers } = useConsumerData();
   const { user } = useAuth();
   const { toast } = useToast();
   const hi = language === 'hi';
