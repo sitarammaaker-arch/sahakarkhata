@@ -12,12 +12,12 @@ A cooperative society runs on its members' money, so every year there is an inde
 In an ordinary company the audit protects shareholders' interests; in a cooperative society it is even more important, because here the owners and the customers are often the same people (members), and the society may also be linked to government aid/schemes. That is why a cooperative audit checks not only financial right and wrong, but rule compliance, the general body, elections and fund management — everything. It is a "statutory audit", that is, mandatory by law, not voluntary. (Legal framework: [Framework of cooperative law](/blog/cooperative-law-framework).)
 
 ## Who does the audit
-The auditor is generally appointed/approved by the **Registrar of Cooperative Societies (RCS)** — a departmental auditor, or a chartered accountant on the panel (as per state rules). The society cannot keep any auditor of its own choice.
+Who the auditor is, and who chooses them, is decided by the **state's cooperative law**. Usually it is an auditor of the Cooperation Department, or a chartered accountant (CA) on the government panel. In Haryana the society's general body chooses the auditor from the government panel (see below). So there the society can choose, but **not from outside the panel**. For other states, check your own Act.
 
-This system exists so that the audit stays truly independent — if the society chose its own auditor, its fairness could be questioned. An auditor appointed from outside can check without pressure, and this is the guarantee of members' trust. The auditor's job is not to put the society down, but to place the fair truth before everyone.
+The panel keeps the audit truly independent. Only auditors and firms that meet the fixed qualifications and experience are on it, and the choice is made by the members' general body, not by a few office-bearers. The auditor's job is not to put the society down, but to place the fair truth before everyone.
 
 ## The process — broadly
-1. **Appointment** — the auditor is fixed by the RCS/panel.
+1. **Appointment** — the auditor is fixed from the panel or the department, as per the state's law.
 2. **Checking** — books, vouchers, bank reconciliation, stock, member records, compliance (GST/TDS/returns) are checked.
 3. **Objections** — an audit objection is recorded for any irregularity/shortcoming.
 4. **Audit report** — findings, objections and recommendations.
@@ -75,10 +75,17 @@ The better this preparation, the quicker and calmer the audit. (Detailed list: [
 
 The audit is not just a matter between the auditor and the secretary — members also have a role in it. The audit report is placed before the general body, where every member can ask questions on it and seek clarification. This is the strongest tool of transparency — because when office-bearers know they must give account before members every year, discipline stays all year. So members too should be active in reading the audit report and asking questions — this is the real strength of cooperative democracy.
 
-## Audit in Haryana: three routes of appointment and the time limit
-Under Chapter XI (Sections 81-95) of the Haryana Cooperative Societies Act, 1984, the auditor can be fixed in three ways — the society itself appoints one as per its bye-laws (Section 81), the Registrar gives a direction (Section 82), or if the society fails, the Registrar appoints one himself (Section 84). Under **Rule 79** it is mandatory to prepare the Balance Sheet within just **3 months** of the end of the financial year.
+## Audit in Haryana: who chooses, and by when
+In the Haryana Cooperative Societies Act, 1984, audit is in **Section 95**. After the 2013 amendment the rules are:
 
-> 💡 Section 85: Discussing the audit report in the general body and replying to objections is mandatory — this gives members the legal right to ask questions directly. Section 86: The auditor can also be removed by a 2/3 majority — the appointment is not permanent.
+- **Panel:** the Government, or an authority it authorises, fixes the qualifications and experience of auditors, approves the panel of auditing firms and fixes their remuneration (Section 95(1)).
+- **Choice:** the society's **general body** appoints the auditor or auditing firm from that panel (Section 25(3)(ha)).
+- **Who is an auditor:** in the Act, "auditor" means an Inspector (Audit), Senior Auditor or Audit Officer of the Cooperation Department, and "auditing firm" means a CA or a firm of CAs (Section 2).
+- **By when:** at least once a year, within **6 months** of the close of the year. If the society fails, the Registrar gets the audit done at the society's expense (Section 95(2)).
+- **Who cannot be:** a firm whose proprietor, partner or director is an officer, member or employee of that society, or is indebted to it (Section 95(3)).
+- **Balance Sheet:** under **Rule 79** it must be prepared within **3 months** of the end of the financial year.
+
+> 💡 The audit report is placed before the annual general meeting (Section 25(3)(b)). The society gets a chance to explain the defects the auditor points out, then has to set them right and report to the Registrar (Section 96).
 
 ## Digital audit: the national PACS ERP and the Maker-Checker system
 Under the central government's national PACS computerisation project (implemented by NABARD), a common national ERP software has been built, with 22 modules including loans, deposits, accounts, member management and audit. Its audit module rests on **"Maker-Checker" control** — that is, every transaction has to pass verification at several levels before final approval, so an irregularity can be caught at the time of the transaction itself, without waiting for the yearly audit.
@@ -98,8 +105,8 @@ At the end of the audit the society gets a classification (grade), which shows i
 The yearly audit is an external check once a year, while **internal control** (like Maker-Checker, division of duties, monthly reconciliation) is the daily defence. The two complement each other — in a society with good internal control the year-end audit is automatically easy, because irregularities have already been caught and corrected. (See: [Internal control](/blog/internal-control-in-cooperatives).)
 
 ## Frequently asked questions
-**How does a cooperative society's audit work?** — An RCS-appointed auditor checks the books, records objections, and gives a report and classification; the society settles the objections.
-**Who appoints the auditor?** — The RCS/panel (as per state rules), not the society itself.
+**How does a cooperative society's audit work?** — An auditor from the department or the panel checks the books, records objections, and gives a report and classification; the society settles the objections.
+**Who appoints the auditor?** — The state's law decides this. In Haryana the society's general body appoints from the government panel; if the society does not get the audit done, the Registrar does.
 **When does the audit happen?** — Generally after every financial year, yearly.
 **What if an objection comes?** — Correct things on time and give the rectification report to the RCS.
 **What does the auditor check?** — Books, vouchers, bank reconciliation, cash, member records, compliance and funds.
@@ -109,7 +116,7 @@ The yearly audit is an external check once a year, while **internal control** (l
 **What is an audit trail?** — The path to reach the root of every figure (report → ledger → voucher → document).
 **What should be kept ready before the audit?** — Up-to-date, matching books, documents in order, final accounts and rectification of previous objections.
 **What is a rectification report?** — The society's correction/reply on audit objections, given to the RCS within the set time.
-**Is the auditor permanent?** — No; appointment is as per rules and the auditor can be changed/removed.
+**Is the auditor permanent?** — No. In Haryana the auditor's appointment is an item of the annual general meeting. In other states, check your own Act.
 
 ## Conclusion
 
@@ -122,13 +129,15 @@ A cooperative audit is a straightforward process — appointment, checking, obje
 **Related terms:** [Audit](/glossary/audit) · [Audit objection](/glossary/audit-objection) · [Rectification](/glossary/rectification) · [Audit classification](/glossary/audit-classification) · [Registrar (RCS)](/glossary/registrar)
 
 ## Three things to remember
-- 🔍 The audit is mandatory every year (statutory); the auditor comes from the RCS/panel, not by the society's choice.
+- 🔍 The audit is mandatory every year (statutory); the auditor comes from the department or the government panel, and in Haryana the general body chooses.
 - 📝 Process: appointment → checking → objection → report → classification → rectification.
 - 🧾 Clean books and a complete audit trail = a smooth, quick audit (details as per the state Act).
 
 ## Sources
 
-- [Haryana Cooperative Societies Act, 1984 — full text (India Code)](https://www.indiacode.nic.in/handle/123456789/18335?view_type=browse) — Chapter XI (Sections 81–95): appointment of auditor (81/82/84), discussion in the general body (85), removal (86); Rule 79 (Balance Sheet within 3 months).
+- [Haryana Co-operative Societies (Amendment) Act, 2013 — Haryana Gazette, 10 May 2013 (scanned PDF)](https://coop.haryana.gov.in/sites/default/files/2025-12/Notification%20dated%2010%20%2C%20May%202013%20in%20Haryana%20Co-operative%20Societies%20Act%2C%201984.pdf): Section 2 (meaning of auditor and auditing firm), 25(3)(ha), 95 and 96. Read on 19 December 2026.
+- [Haryana Co-operative Societies Act, 1984 — full text before 2013 (FAO copy)](https://faolex.fao.org/docs/pdf/ind119106.pdf): Sections 25(3)(b) and 96.
+- [Haryana Co-operative Societies Rules, 1989 — Rules 77-80 (copy on Indian Kanoon)](https://indiankanoon.org/doc/66802510/): Balance Sheet within 3 months (Rule 79).
 - [National cooperative development / PACS computerisation — Ministry of Cooperation](https://cooperation.gov.in/) and NABARD (national PACS ERP).
 
-> 📘 This article was built from the sources above + active Knowledge Items — Evidence Level A/B. Note: the exact rules for auditor appointment, time limits and classification change with the state Act — confirm with your state's Act/RCS.
+> 📘 **Correction, 19 December 2026:** this article earlier cited Sections 81 to 86 for the appointment of the auditor in Haryana and said the society does not choose the auditor. Both were wrong; they are corrected above from the text of the Gazette. We have not seen any amendment after 2013. The rules differ in every state, so confirm with your state's Act or RCS.
