@@ -11,7 +11,7 @@ import { INDIAN_STATES, SOCIETY_TYPES } from '@/lib/constants';
 import { presetChoice, presetsForState, resolveTypeChoice } from '@/lib/societyPresets';
 import { fullChartForType } from '@/lib/storage';
 import { fmtDate } from '@/lib/dateUtils';
-import { createSociety, linkErrorText, readFirmDesk, resendInvite, type FirmDeskData, type WaitingSociety } from '@/lib/firm/links';
+import { createSociety, linkErrorText, mailSoonText, readFirmDesk, resendInvite, type FirmDeskData, type WaitingSociety } from '@/lib/firm/links';
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 const fyOptions = (): string[] => {
@@ -70,7 +70,7 @@ export const FirmDesk: React.FC<{ onCreated: () => void }> = ({ onCreated }) => 
     });
     setBusy(false);
     if (r.ok === false) { setError(linkErrorText(r.error)); return; }
-    setNote(L(`"${name}" बन गई। न्योता ${mail} पर भेजा जा रहा है। ऊपर की सूची से समिति खोलकर काम शुरू करें।`, `"${name}" is ready. The invitation is being sent to ${mail}. Open the society from the list above to start work.`));
+    setNote(`${L(`"${name}" बन गई। न्योता ${mail} पर भेजा जा रहा है। ऊपर की सूची से समिति खोलकर काम शुरू करें।`, `"${name}" is ready. The invitation is being sent to ${mail}. Open the society from the list above to start work.`)} ${mailSoonText()}`);
     setF(EMPTY);
     setFormOpen(false);
     void load();
@@ -82,7 +82,7 @@ export const FirmDesk: React.FC<{ onCreated: () => void }> = ({ onCreated }) => 
     const r = await resendInvite(w.societyId, email, name);
     setBusy(false);
     if (r.ok === false) { setError(linkErrorText(r.error)); return; }
-    setNote(L(`न्योता ${email ?? w.bearerEmail} पर भेजा जा रहा है। पहले वाला link अब नहीं चलेगा।`, `The invitation is being sent to ${email ?? w.bearerEmail}. The earlier link no longer works.`));
+    setNote(`${L(`न्योता ${email ?? w.bearerEmail} पर भेजा जा रहा है। पहले वाला link अब नहीं चलेगा।`, `The invitation is being sent to ${email ?? w.bearerEmail}. The earlier link no longer works.`)} ${mailSoonText()}`);
     setFix(null);
     void load();
   };

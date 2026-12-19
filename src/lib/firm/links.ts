@@ -65,6 +65,10 @@ export const firmKindLabel = (k: string): string =>
 export const linkKindLabel = (k: LinkKind): string =>
   k === 'write' ? tr('लेखन: एंट्री, सुधार और रिपोर्ट', 'Writing: entries, corrections and reports') : tr('ऑडिट: देखना, रिपोर्ट और आपत्ति', 'Audit: view, reports and objections');
 
+/** After any invitation (migration 215 sends it at once; the 5-minute run is the fallback). */
+export const mailSoonText = (): string =>
+  tr('ईमेल आम तौर पर एक-दो मिनट में पहुँचता है। 10 मिनट में न मिले तो Spam भी देखें।', 'The mail usually arrives in a minute or two. If it is not there in 10 minutes, check Spam too.');
+
 /** Every error word of migrations 212 and 214, in the reader's language. */
 export function linkErrorText(error: string): string {
   switch (error) {
