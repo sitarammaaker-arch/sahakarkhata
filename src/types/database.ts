@@ -9976,8 +9976,8 @@ export type Database = {
         Args: { p_account_id: string; p_target_minor?: number }
         Returns: Json
       }
-      unlock_fy_single_admin: { Args: { p_reason: string }; Returns: Json }
       undo_deposit_line: { Args: { p_id: string }; Returns: Json }
+      unlock_fy_single_admin: { Args: { p_reason: string }; Returns: Json }
       unsubscribe_by_token: { Args: { p_token: string }; Returns: Json }
       update_society_subscription: {
         Args: {
