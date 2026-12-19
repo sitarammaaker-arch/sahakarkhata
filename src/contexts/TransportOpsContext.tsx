@@ -19,6 +19,7 @@ import { useCapabilityEnabled } from '@/contexts/useCapabilityEnabled';
 import { refuseIfWriteBlocked } from '@/lib/connectivity/writeBlock';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { can as rbacCan } from '@/lib/rbac';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
 import { patchRow } from '@/lib/rowPatch';
@@ -84,6 +85,14 @@ export function TransportOpsProvider({ children }: { children: ReactNode }) {
       return true;
     }
     return false;
+  };
+
+  // Same role gate as DataContext's guardPermission('delete'). Without it the cloud matched 0 rows and reported no error:
+  // the row left the screen and came back on refresh, and a trip's voucher cancel was then refused on its own.
+  const guardDelete = (action: string): boolean => {
+    if (user?.role && rbacCan(user.role, 'delete')) return false;
+    toastRef.current({ title: tr('अनुमति नहीं', 'Not allowed'), description: tr(`आपकी भूमिका को ${action} की अनुमति नहीं है। कुछ नहीं मिटा।`, `Your role is not allowed to ${action}. Nothing was deleted.`), variant: 'destructive', duration: 8000 });
+    return true;
   };
 
   // The one place a cloud refusal becomes words. A missing table means migration 128 has not been run.
@@ -167,6 +176,7 @@ export function TransportOpsProvider({ children }: { children: ReactNode }) {
 
   const deleteVehicle = useCallback((id: string) => {
     if (guardFYLocked()) return;
+    if (guardDelete(tr('वाहन मिटाने', 'delete vehicles'))) return;
     const old = vehicles.find(v => v.id === id);
     if (!old) return;
     // RULE 3: a vehicle with live trips / expenses is their vehicle tag — deleting it would orphan them.
@@ -316,6 +326,7 @@ export function TransportOpsProvider({ children }: { children: ReactNode }) {
 
   const deleteTrip = useCallback((id: string) => {
     if (guardFYLocked()) return;
+    if (guardDelete(tr('ट्रिप मिटाने', 'delete trips'))) return;
     const old = trips.find(t => t.id === id);
     if (!old) return;
     setTrips(prev => prev.filter(t => t.id !== id));
@@ -387,6 +398,7 @@ export function TransportOpsProvider({ children }: { children: ReactNode }) {
 
   const deleteVehicleExpense = useCallback((id: string) => {
     if (guardFYLocked()) return;
+    if (guardDelete(tr('वाहन का खर्च मिटाने', 'delete vehicle expenses'))) return;
     const old = vehicleExpenses.find(e => e.id === id);
     if (!old) return;
     setExpenses(prev => prev.filter(e => e.id !== id));

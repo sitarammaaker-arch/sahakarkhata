@@ -1796,15 +1796,19 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // already-cancelled / engine vouchers are skipped, so a re-run (or a StrictMode double call) is a no-op.
   // Limitation (S3-f): the parent row / stock writes are still separate calls from these.
   // X-4: opts.rollback = the flow is withdrawing vouchers it just posted (server withdraw_voucher — no delete role needed).
-  const cancelLinkedVouchers = (ids: readonly string[], reason: string, by: string, opts?: { rollback?: boolean }) => {
+  const cancelLinkedVouchers = (ids: readonly string[], reason: string, by: string, opts?: { rollback?: boolean; onSettled?: (cancelled: boolean) => void }) => {
     const targets = vouchersRef.current.filter(v => ids.includes(v.id) && !v.isDeleted && !isEngineVoucher(v));
-    if (!targets.length) return;
+    if (!targets.length) { opts?.onSettled?.(true); return; }
+    // onSettled: told once, when the cloud has answered for every voucher — true only if all of them are cancelled.
+    let waiting = targets.length, allCancelled = true;
+    const settled = (ok: boolean) => { allCancelled = allCancelled && ok; if (--waiting === 0) opts?.onSettled?.(allCancelled); };
     const now = new Date().toISOString();
     const byId = new Map(targets.map(v => [v.id, v]));
     const cancel = (v: Voucher) => byId.has(v.id) ? { ...v, isDeleted: true, deletedAt: now, deletedBy: by, deletedReason: reason } : v;
     vouchersRef.current = vouchersRef.current.map(cancel);
     setVouchersState(prev => prev.map(cancel));
     const undo = (v: Voucher, msg: string) => {
+      settled(false);
       vouchersRef.current = vouchersRef.current.map(x => x.id === v.id ? v : x);
       setVouchersState(prev => prev.map(x => x.id === v.id ? v : x));
       reportError('voucher-cascade-cancel', msg, { voucherId: v.id, voucherNo: v.voucherNo, reason });
@@ -1817,10 +1821,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           if (error) { undo(v, postVoucherMessage(postVoucherErrorCode(error.message), error.message)); return; }
           const evs = mapLedgerEventRows(((data as { events?: Record<string, unknown>[] } | null)?.events) ?? []);
           if (evs.length) ledgerEventsRef.current = [...ledgerEventsRef.current, ...evs];
+          settled(true);
         }, fail);
       } else {
         supabase.from('vouchers').update({ isDeleted: true, deletedAt: now, deletedBy: by, deletedReason: reason }).eq('id', v.id).then(({ error }) => {
           if (error) { undo(v, error.message); return; }
+          settled(true);
           deleteEntries(v.id);
           void ensureVoucherCancelEvent(v, by, reason);
         }, fail);
@@ -3673,9 +3679,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     const sid = societyIdRef.current;
     const row = identityRowFor(sid, memberId, pii);
+    // Both cleared: blank the fields, do not delete the row — an accountant (and a firm) may update it but not delete it,
+    // and that delete matched 0 rows without an error: the old numbers stayed in the cloud and came back on refresh.
     const req = row
       ? supabase.from('member_identity').upsert(row, { onConflict: 'society_id,member_id' })
-      : supabase.from('member_identity').delete().eq('society_id', sid).eq('member_id', memberId);
+      : supabase.from('member_identity').update({ aadhaar: null, pan: null, updated_at: new Date().toISOString() }).eq('society_id', sid).eq('member_id', memberId);
     req.then(({ error }) => {
       if (!error) return;
       console.error('member_identity sync error:', error.message); reportError('db-sync', error.message);
@@ -4384,16 +4392,33 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let done = false;
     let voucherId: string | undefined;
     let txnId: string | undefined;
+    let voucherGone = false;   // the cloud has confirmed that no voucher stands behind the line
+    // The line goes through the server (undo_deposit_line, 213): a plain DELETE from a role without the delete right
+    // matches 0 rows and reports NO error, so an accountant's undone deposit stayed in the passbook. Only after the
+    // voucher is gone — the server refuses while it stands, and a line must not disappear from under a live voucher.
+    const removeLine = () => {
+      if (!txnId || !voucherGone) return;
+      const id = txnId;
+      const failed = (message: string) => {
+        reportError('deposit-txn-undo', message, { id, voucherNo });
+        toastRef.current({
+          title: tr('पासबुक की पंक्ति नहीं हटी', 'The passbook line was not removed'),
+          description: tr(`वाउचर ${voucherNo || '—'} रद्द है, पर पासबुक की पंक्ति cloud में रह गई है — refresh पर दिखेगी। Admin से कहें। (${message})`, `Voucher ${voucherNo || '—'} is cancelled, but its passbook line is still in the cloud and will show after a refresh. Please tell the Admin. (${message})`),
+          variant: 'destructive', duration: 15000,
+        });
+      };
+      supabase.rpc('undo_deposit_line', { p_id: id }).then(({ error }) => { if (error) failed(error.message); }, (e: unknown) => failed(e instanceof Error ? e.message : String(e)));
+    };
     const undo = (why: 'voucher' | 'passbook' | 'balance', detail?: string) => {
-      if (done) return;
+      // Already undone (the balance failed first) and now the server refuses the voucher too: nothing stands behind the line.
+      if (done) { if (why === 'voucher') { voucherGone = true; removeLine(); } return; }
       done = true;
-      if (voucherId && why !== 'voucher') cancelLinkedVouchers([voucherId], `Deposit not saved (${why})`, 'System', { rollback: true });
+      const onSettled = (cancelled: boolean) => { voucherGone = cancelled; removeLine(); };
+      if (voucherId && why !== 'voucher') cancelLinkedVouchers([voucherId], `Deposit not saved (${why})`, 'System', { rollback: true, onSettled });
+      else onSettled(true);
       if (txnId) {
         const id = txnId;
         setDepositTransactionsState(prev => prev.filter(t => t.id !== id));
-        supabase.from('deposit_transactions').delete().eq('id', id).then(({ error }) => {
-          if (error) reportError('deposit-txn-undo', error.message, { id });
-        }, () => {});
       }
       onUndone?.();
       const tail = detail ? ` (${detail})` : '';
@@ -4403,7 +4428,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         variant: 'destructive', duration: 15000,
       });
     };
-    return { undo, isDone: () => done, setIds: (v?: string, t?: string) => { voucherId = v; txnId = t; } };
+    return { undo, removeLine, isDone: () => done, setIds: (v?: string, t?: string) => { voucherId = v; txnId = t; } };
   };
 
   // Post the cash voucher + sub-ledger transaction for a deposit movement. Returns the new balance and the undo
@@ -4442,7 +4467,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         leg.undo('passbook', error.message);
       } else if (leg.isDone()) {
         // undone while this save was in flight — the line must not outlive its voucher
-        supabase.from('deposit_transactions').delete().eq('id', txn.id).then(() => {}, () => {});
+        leg.removeLine();
       }
     });
     return { balance: balanceAfter, undo: leg.undo };
@@ -4610,7 +4635,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           reportError('deposit-txn-save', error.message, { depositAccountId: accountId, voucherId: voucher.id });
           leg.undo('passbook', error.message);
         } else if (leg.isDone()) {
-          supabase.from('deposit_transactions').delete().eq('id', txn.id).then(() => {}, () => {});
+          leg.removeLine();
         }
       });
       return { balance: balanceAfter, undo: leg.undo };
