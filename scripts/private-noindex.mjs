@@ -25,6 +25,7 @@ export const EXTRA_PRIVATE = [
   'sadasya',         // old member-portal URL (redirects to /member)
   'reset-password',  // password-reset token flow
   'verify-email',    // e-mail verification token flow (SEO P3, 2026-11-22)
+  'society-invite',  // office-bearer's invitation token (migration 212)
   'verify-backup',   // .slbak checker — a public utility, but no content worth a search result (SEO P3)
 ];
 

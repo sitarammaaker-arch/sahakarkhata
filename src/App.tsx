@@ -82,6 +82,7 @@ const CalculatorHub = lazyWithRetry(() => import("./pages/CalculatorHub"));
 const DownloadsHub = lazyWithRetry(() => import("./pages/DownloadsHub"));
 const CalculatorPage = lazyWithRetry(() => import("./pages/CalculatorPage"));
 const FirmHome = lazyWithRetry(() => import("./pages/FirmHome"));
+const SocietyInvite = lazyWithRetry(() => import("./pages/SocietyInvite"));
 const Login = lazyWithRetry(() => import("./pages/Login"));
 const Dashboard = lazyWithRetry(() => import("./pages/Dashboard"));
 const CashBook = lazyWithRetry(() => import("./pages/CashBook"));
@@ -305,6 +306,7 @@ const AppRoutes = () => {
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       {/* 211: an outside firm's 2FA and society chooser. Signs nobody in; shows nothing of any society's books. */}
       <Route path="/firm" element={<FirmHome />} />
+      <Route path="/society-invite" element={<SocietyInvite />} />
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />

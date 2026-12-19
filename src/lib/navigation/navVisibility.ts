@@ -19,11 +19,15 @@ export interface NavContext {
    *  absent) the classic requiredRoles path runs unchanged; for a mapped 17-role name the
    *  ROLE_MODULE_ACCESS map becomes the role gate instead. */
   userRole?: string;
+  /** 212: an outside firm is still setting this society up (30 days at most) and fills its opening balances. The server
+   *  said so; it checks every save again. */
+  firmSetup?: boolean;
   superAdminShowAll?: boolean;
 }
 
 export function isModuleVisible(m: ModuleDefinition, ctx: NavContext): boolean {
   if (ctx.superAdminShowAll) return true;
+  if (ctx.firmSetup && m.id === 'openingBalances') return m.requiredCapabilities.every((c) => ctx.capabilities.has(c));
   const access = roleModuleAccess(ctx.userRole);
   if (access) {
     if (!roleGrantsModule(access, m)) return false; // mapped new role: the map IS the role gate

@@ -616,7 +616,7 @@ export default function ProcurementLots() {
                   <div className="text-xs text-emerald-600 mt-0.5">
                     {hi ? 'कमीशन' : 'Commission'}: {money(commissionForLot(l.id)!.amount)} · {commissionForLot(l.id)!.voucherNo}
                     {' · '}
-                    <button type="button" className="underline text-destructive" onClick={async () => { const c = commissionForLot(l.id)!; if (await confirmAction(hi ? `कमीशन ${c.voucherNo} (${money(c.amount)}) रद्द करें?` : `Cancel commission ${c.voucherNo} (${money(c.amount)})?`)) deleteCommissionAccrual(c.id); }}>{hi ? 'रद्द करें' : 'Cancel'}</button>
+                    <button data-delete type="button" className="underline text-destructive" onClick={async () => { const c = commissionForLot(l.id)!; if (await confirmAction(hi ? `कमीशन ${c.voucherNo} (${money(c.amount)}) रद्द करें?` : `Cancel commission ${c.voucherNo} (${money(c.amount)})?`)) deleteCommissionAccrual(c.id); }}>{hi ? 'रद्द करें' : 'Cancel'}</button>
                   </div>
                 )}
                 {lotRejected(l.id) && (
@@ -853,7 +853,7 @@ export default function ProcurementLots() {
                   <div key={line.id} className="flex items-center justify-between text-sm rounded border p-2 gap-2">
                     <span className="min-w-0 truncate">{line.deductionType} · {line.accountId} · {money(line.amount.amount)}</span>
                     {currentSettlement.status === 'draft' && (
-                      <Button size="sm" variant="ghost" className="shrink-0" onClick={() => removeSettlementDeductionLine({ settlementId: currentSettlement.id, lineId: line.id })}>{hi ? 'हटाएँ' : 'Remove'}</Button>
+                      <Button data-delete size="sm" variant="ghost" className="shrink-0" onClick={() => removeSettlementDeductionLine({ settlementId: currentSettlement.id, lineId: line.id })}>{hi ? 'हटाएँ' : 'Remove'}</Button>
                     )}
                   </div>
                 ))}

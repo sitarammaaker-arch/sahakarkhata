@@ -122,6 +122,27 @@ export const TEMPLATES = {
     });
   },
 
+  /** A firm set up this society and names its office-bearer (migration 212). The token is the only key to accept. */
+  firm_society_invite(row, { appUrl }) {
+    const p = row.payload ?? {};
+    const token = String(p.token ?? '');
+    if (!/^[0-9a-f]{48}$/.test(token)) throw new Error('firm_society_invite: payload has no token');
+    const soc = String(p.society_name ?? ''), firm = String(p.firm_name ?? '');
+    return notice(row, {
+      subjectHi: `${soc}: Admin बनने का न्योता`,
+      subjectEn: 'Invitation to become Admin',
+      lines: [
+        [`"${firm}" ने सहकार लेखा (accounting software) पर "${soc}" बनाई है और आपको इसका पदाधिकारी बताया है।`,
+          `"${firm}" set up "${soc}" on SahakarLekha (accounting software) and named you as its office-bearer.`],
+        ['न्योता स्वीकार करने पर आप समिति के Admin बनेंगे, और आप ही चुनेंगे कि यह firm आगे काम करे या नहीं।',
+          'When you accept, you become the Admin, and you choose whether this firm keeps working.'],
+      ],
+      button: { href: `${base(appUrl)}/society-invite?token=${token}`, hi: 'न्योता देखें', en: 'See the invitation' },
+      foot: ['यह link 7 दिन चलेगा। इसे किसी को न भेजें, firm को भी नहीं। अगर आप इस समिति से जुड़े नहीं हैं, तो इस ईमेल को छोड़ दें।',
+        'The link works for 7 days. Do not forward it to anyone, not even the firm. If you are not part of this society, ignore this email.'],
+    });
+  },
+
   /** society_users role change (migration 143) — a security notice to the affected user. */
   role_changed(row, { appUrl }) {
     const p = row.payload ?? {};

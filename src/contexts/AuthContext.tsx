@@ -40,7 +40,7 @@ interface User {
    *  only this branch). Unset → society-wide (admin / consolidated). */
   branchId?: string;
   /** 211: an outside firm's login working in this society. Set only from the server's answer. */
-  firm?: { name: string };
+  firm?: { name: string; setup?: boolean };
 }
 
 /** Result of an MFA enrol/disable attempt so the UI can show the right message. */
@@ -315,7 +315,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             setIsFirmLogin(true);      // … but the sign-in stays, and /firm takes over (2FA code or chooser)
             return;
           }
-          const next = { email, name: status!.name, role: open.role, societyId: open.societyId, firm: { name: status!.firmName } };
+          const next = { email, name: status!.name, role: open.role, societyId: open.societyId, firm: { name: status!.firmName, setup: open.setup === true } };
           setAuthSession(next as NonNullable<typeof stored>);
           // This page loaded with another society (or role) in mind — start it again with the right one.
           if (!stored?.firm || stored.societyId !== open.societyId || stored.role !== open.role) { window.location.reload(); return; }

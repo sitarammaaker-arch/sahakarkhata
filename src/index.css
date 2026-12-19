@@ -298,6 +298,14 @@
 }
 
 @layer utilities {
+  /* 212: an outside firm deletes nothing, so it is not offered the button. Hidden by default: every button with the trash
+     icon, so a new page is covered without remembering this rule; data-unsaved-row keeps the ones that only take a line out
+     of a form, data-delete hides a delete without the icon. The database refuses a firm's delete in any case (211). */
+  [data-firm] button:has(.lucide-trash2, .lucide-trash-2, .lucide-trash):not([data-unsaved-row]),
+  [data-firm] button[data-delete] {
+    display: none;
+  }
+
   /* Financial formatting */
   .rupee::before {
     content: '₹ ';

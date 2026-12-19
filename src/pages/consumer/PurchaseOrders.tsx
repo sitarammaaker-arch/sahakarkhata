@@ -195,7 +195,7 @@ const PurchaseOrders: React.FC = () => {
                     <TableCell><Input type="number" min={0} value={r.qty} onChange={e => updateRow(i, { qty: Math.max(0, Number(e.target.value)) })} className="w-20" /></TableCell>
                     <TableCell><Input type="number" min={0} step={0.01} value={r.rate} onChange={e => updateRow(i, { rate: Math.max(0, Number(e.target.value)) })} className="w-24" /></TableCell>
                     <TableCell className="text-right">{fmt(r.amount)}</TableCell>
-                    <TableCell><Button variant="ghost" size="icon" className="text-red-500" disabled={rows.length === 1} onClick={() => setRows(prev => prev.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></Button></TableCell>
+                    <TableCell><Button data-unsaved-row variant="ghost" size="icon" className="text-red-500" disabled={rows.length === 1} onClick={() => setRows(prev => prev.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></Button></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

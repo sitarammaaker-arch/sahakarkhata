@@ -441,7 +441,7 @@ const RetailCounter: React.FC = () => {
                         </TableCell>
                         <TableCell className="text-right font-semibold">{fmt(item.amount)}</TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon" className="text-red-500 hover:text-red-700" onClick={() => removeLine(item.itemId)}>
+                          <Button data-unsaved-row variant="ghost" size="icon" className="text-red-500 hover:text-red-700" onClick={() => removeLine(item.itemId)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </TableCell>
@@ -545,7 +545,7 @@ const RetailCounter: React.FC = () => {
                 <kbd className="ml-1 text-xs opacity-70">F2</kbd>
               </Button>
               {cart.length > 0 && (
-                <Button variant="outline" onClick={clearCart} className="w-full gap-1 text-red-500 hover:text-red-700">
+                <Button data-unsaved-row variant="outline" onClick={clearCart} className="w-full gap-1 text-red-500 hover:text-red-700">
                   <Trash2 className="h-4 w-4" />
                   {hi ? 'कार्ट खाली करें' : 'Clear Cart'}
                 </Button>

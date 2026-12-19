@@ -8,7 +8,7 @@ import { firmClaims, isMfaPending } from '@/lib/auth/mfaPending';
 export interface FirmStatus {
   name: string; email: string; role: 'owner' | 'staff'; firmName: string;
   mfaEnabled: boolean; mfaPending: boolean; active: boolean; accessOn: boolean;
-  open: { societyId: string; role: 'accountant' | 'auditor'; societyName: string } | null;
+  open: { societyId: string; role: 'accountant' | 'auditor' | 'viewer'; societyName: string; setup?: boolean } | null;
 }
 export interface FirmSociety { society_id: string; society_name: string; kind: 'write' | 'audit' }
 
@@ -56,11 +56,12 @@ export async function newFirmRecoveryCodes(code: string): Promise<string[] | nul
 
 /** Open one society: the server records it for this session, then the token is renewed with that society's role.
  *  'ok' only when the new token really names it. */
-export async function openFirmSociety(societyId: string): Promise<{ ok: true; role: string } | { ok: false; reason: 'no-access' | 'unreachable' }> {
+export async function openFirmSociety(societyId: string): Promise<{ ok: true; role: string; setup: boolean } | { ok: false; reason: 'no-access' | 'unreachable' }> {
   try {
     const { data, error } = await (await getSupabase()).rpc('firm_open_society', { p_society_id: societyId });
     if (error) return { ok: false, reason: /firm_(no_access|access_off|not_signed_in)/.test(error.message) ? 'no-access' : 'unreachable' };
     if (firmClaims(await renewToken()).societyId !== societyId) return { ok: false, reason: 'unreachable' };
-    return { ok: true, role: (data as { role: string }).role };
+    const d = data as { role: string; setup?: boolean };
+    return { ok: true, role: d.role, setup: d.setup === true };
   } catch { return { ok: false, reason: 'unreachable' }; }
 }

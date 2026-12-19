@@ -183,7 +183,7 @@ export default function AgencyOps({ hi }: { hi: boolean }) {
                   <div className="col-span-3"><Select value={l.accountId} onValueChange={v => setBLines(p => p.map((x, j) => j === i ? { ...x, accountId: v } : x))}><SelectTrigger><SelectValue placeholder={hi ? 'खाता (Cr)' : 'Ledger (Cr)'} /></SelectTrigger>
                     <SelectContent>{leaf().filter(a => a.type === 'income' || a.type === 'expense' || a.type === 'liability').map(a => <SelectItem key={a.id} value={a.id}>{accLabel(a)}</SelectItem>)}</SelectContent></Select></div>
                   <span className="col-span-1 text-right text-xs tabular-nums">{money(lineAmt(l))}</span>
-                  <Button size="icon" variant="ghost" className="col-span-1 h-8 w-8 text-destructive" onClick={() => setBLines(p => p.filter((_, j) => j !== i))} aria-label="remove"><Trash2 className="h-4 w-4" /></Button>
+                  <Button data-unsaved-row size="icon" variant="ghost" className="col-span-1 h-8 w-8 text-destructive" onClick={() => setBLines(p => p.filter((_, j) => j !== i))} aria-label="remove"><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
               <p className="text-[11px] text-muted-foreground">{hi ? 'स्वीकृत करने पर खर्च बहीखाते में: Dr एजेंसी प्राप्य / Cr हर पंक्ति का खाता। MSP भाग लॉट पोस्टिंग में पहले से दर्ज है — दोबारा नहीं।' : 'On approval: Dr agency receivable / Cr each line\'s ledger. The MSP part was booked when the lots were posted — not again.'}</p>

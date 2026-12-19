@@ -16,6 +16,7 @@ import { useNoIndex } from '@/lib/useDocumentMeta';
 import { formatSecret, generateSecret, otpauthUri } from '@/lib/totp';
 import { setAuthSession } from '@/lib/authSession';
 import { clearSocietyStorage } from '@/lib/firm/session';
+import { FirmDesk } from '@/components/firm/FirmDesk';
 import {
   enrollFirmMfa, listFirmSocieties, newFirmRecoveryCodes, openFirmSociety, readFirmStatus, verifyFirmMfa, verifyFirmRecovery,
   type CodeResult, type FirmSociety, type FirmStatus,
@@ -88,7 +89,7 @@ const FirmHome: React.FC = () => {
       return;
     }
     clearSocietyStorage(window.localStorage, window.sessionStorage);
-    setAuthSession({ email: view.email, name: view.name, role: r.role, societyId: s.society_id, firm: { name: view.firmName } });
+    setAuthSession({ email: view.email, name: view.name, role: r.role, societyId: s.society_id, firm: { name: view.firmName, setup: r.setup } });
     window.location.assign('/dashboard');   // a full load, on purpose
   };
 
@@ -169,6 +170,8 @@ const FirmHome: React.FC = () => {
               ))}
               <p className="text-xs text-muted-foreground">{L('एक बार में एक ही समिति खुलती है। दूसरे tab में दूसरी समिति खोलने पर यह tab रुक जाएगा।', 'Only one society is open at a time. Opening another one in a second tab stops the first tab.')}</p>
             </section>
+
+            {view.role === 'owner' && view.accessOn && <FirmDesk onCreated={() => void load()} />}
 
             <section className="space-y-3 rounded-lg border bg-card p-5">
               <h2 className="font-semibold">{L('Recovery कोड', 'Recovery codes')}</h2>

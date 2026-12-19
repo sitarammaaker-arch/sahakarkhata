@@ -7,6 +7,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { startCheckout } from '@/lib/razorpayCheckout';
 import SubscriptionInvoices from '@/components/billing/SubscriptionInvoices';
 import SocietyEmailLog from '@/components/email/SocietyEmailLog';
+import SocietyFirms from '@/components/firm/SocietyFirms';
 import CheckoutBuyerDialog from '@/components/billing/CheckoutBuyerDialog';
 import type { CheckoutBuyer } from '@/lib/billing/checkoutBuyer';
 import { supabase } from '@/lib/supabase';
@@ -538,6 +539,8 @@ export default function UserManagement() {
       </Card>
 
       <SubscriptionInvoices societyId={currentUser?.societyId || ''} hi={hi} />
+
+      <SocietyFirms hi={hi} />
 
       {currentUser?.role === 'admin' && <SocietyEmailLog hi={hi} />}
 

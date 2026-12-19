@@ -23,9 +23,9 @@ export function useAllNavigation(): NavGroup[] {
   const societyType = society.societyType ?? 'other';
   return useMemo(() => {
     const capabilities = navigationService.resolveCapabilities(societyType, societyCapabilities, society.state, declaredActivities(societyActivities), society.activitiesCutoverEnabled);
-    const ctx: NavContext = { societyType, capabilities, hasRole: hasPermission, userRole: user?.role, superAdminShowAll: isSuperAdmin };
+    const ctx: NavContext = { societyType, capabilities, hasRole: hasPermission, userRole: user?.role, firmSetup: user?.firm?.setup === true, superAdminShowAll: isSuperAdmin };
     return getVisibleGroups(ctx);
-  }, [societyType, society.state, society.activitiesCutoverEnabled, societyCapabilities, societyActivities, hasPermission, isSuperAdmin, user?.role]);
+  }, [societyType, society.state, society.activitiesCutoverEnabled, societyCapabilities, societyActivities, hasPermission, isSuperAdmin, user?.role, user?.firm?.setup]);
 }
 
 /** The classic (full) sidebar: every visible page minus the ones listed elsewhere (trimSidebar). */

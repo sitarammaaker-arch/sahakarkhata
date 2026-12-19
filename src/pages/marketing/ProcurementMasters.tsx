@@ -299,7 +299,7 @@ export default function ProcurementMasters() {
                       {vs.map(v => (
                         <Badge key={v.id} variant="secondary" className="gap-1 font-normal">
                           <button className="hover:underline" onClick={() => openEditVariety(v.id)}>{hi && v.nameHi ? (v.nameHi || v.name) : v.name}</button>
-                          <button className="text-destructive/70 hover:text-destructive" onClick={() => deleteVariety(v.id)} aria-label="remove variety">×</button>
+                          <button data-delete className="text-destructive/70 hover:text-destructive" onClick={() => deleteVariety(v.id)} aria-label="remove variety">×</button>
                         </Badge>
                       ))}
                       <Button size="sm" variant="ghost" className="h-6 px-2 text-xs gap-1" onClick={() => openAddVariety(c.id)}><Plus className="h-3 w-3" />{hi ? 'किस्म' : 'Variety'}</Button>
@@ -372,7 +372,7 @@ export default function ProcurementMasters() {
                       {cs.map(c => (
                         <Badge key={c.id} variant="secondary" className="gap-1 font-normal">
                           <button className="hover:underline" onClick={() => openEditCentre(c.id)}>{hi && c.nameHi ? (c.nameHi || c.name) : c.name}{c.code ? ` (${c.code})` : ''}</button>
-                          <button className="text-destructive/70 hover:text-destructive" onClick={() => deleteCentre(c.id)} aria-label="remove centre">×</button>
+                          <button data-delete className="text-destructive/70 hover:text-destructive" onClick={() => deleteCentre(c.id)} aria-label="remove centre">×</button>
                         </Badge>
                       ))}
                       <Button size="sm" variant="ghost" className="h-6 px-2 text-xs gap-1" onClick={() => openAddCentre(a.id)}><Plus className="h-3 w-3" />{hi ? 'केंद्र' : 'Centre'}</Button>
