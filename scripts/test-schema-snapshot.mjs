@@ -89,7 +89,7 @@ const NOT_EXPORTED = {
   member_portal_users: 'security', member_portal_login_attempts: 'security', mfa_failures: 'security', mfa_verified_sessions: 'security',
   // who may enter a society from outside (211): a restore must never give an ended firm its access back
   firms: 'security', firm_users: 'security', firm_society_links: 'security', firm_staff_access: 'security', firm_active_society: 'security',
-  firm_access_switch: 'security',
+  firm_access_switch: 'security', firm_consent_texts: 'security', firm_consents: 'security', firm_society_invites: 'security', firm_code_tries: 'security',
   // system: migration bookkeeping, logs, restore machinery, one-off backups
   app_migrations: 'system', restore_tables: 'system', restore_staging: 'system', change_log: 'system', error_log: 'system',
   data_fix_log: 'system', account_reclass_log: 'system', account_seed_log: 'system', rls_policy_backup: 'system', _rls_182_backup: 'system',

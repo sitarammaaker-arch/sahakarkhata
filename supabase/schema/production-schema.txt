@@ -130,6 +130,7 @@ applied_migration 208
 applied_migration 209
 applied_migration 210
 applied_migration 211
+applied_migration 212
 applied_migration 213
 column _member_ref_backup.id bigint not null default nextval('_member_ref_backup_id_seq'::regclass)
 column _member_ref_backup.old_member_id text not null
@@ -710,15 +711,50 @@ column firm_active_society.firm_user_id uuid not null
 column firm_active_society.link_id uuid not null
 column firm_active_society.opened_at timestamp with time zone not null default now()
 column firm_active_society.session_id text not null
+column firm_code_tries.at timestamp with time zone not null default now()
+column firm_code_tries.email text not null
+column firm_code_tries.id bigint not null
+column firm_consent_texts.created_at timestamp with time zone not null default now()
+column firm_consent_texts.is_current boolean not null default true
+column firm_consent_texts.kind text not null
+column firm_consent_texts.text_en text not null
+column firm_consent_texts.text_hi text not null
+column firm_consent_texts.version text not null
+column firm_consents.action text not null
+column firm_consents.at timestamp with time zone not null default now()
+column firm_consents.by_email text
+column firm_consents.by_name text
+column firm_consents.firm_id uuid not null
+column firm_consents.firm_name text not null
+column firm_consents.id bigint not null
+column firm_consents.kind text not null
+column firm_consents.link_id uuid not null
+column firm_consents.reason text
+column firm_consents.route text not null
+column firm_consents.society_id uuid not null
+column firm_consents.text_en text
+column firm_consents.text_hi text
+column firm_consents.version text
+column firm_society_invites.accepted_at timestamp with time zone
+column firm_society_invites.email text not null
+column firm_society_invites.expires_at timestamp with time zone not null
+column firm_society_invites.link_id uuid not null
+column firm_society_invites.name text not null
+column firm_society_invites.sent_at timestamp with time zone[] not null default '{}'::timestamp with time zone[]
+column firm_society_invites.token_hash text
 column firm_society_links.approved_at timestamp with time zone not null default now()
 column firm_society_links.approved_by text
+column firm_society_links.approved_email text
 column firm_society_links.consent_version text
 column firm_society_links.ended_at timestamp with time zone
 column firm_society_links.ended_by text
+column firm_society_links.ended_email text
 column firm_society_links.ended_reason text
 column firm_society_links.firm_id uuid not null
 column firm_society_links.id uuid not null default gen_random_uuid()
 column firm_society_links.kind text not null
+column firm_society_links.route text not null default 'support'::text
+column firm_society_links.setup_until timestamp with time zone
 column firm_society_links.society_id uuid not null
 column firm_society_links.status text not null default 'active'::text
 column firm_staff_access.firm_user_id uuid not null
@@ -2479,10 +2515,21 @@ constraint firm_access_switch.firm_access_switch_pkey PRIMARY KEY (id)
 constraint firm_active_society.firm_active_society_firm_user_id_fkey FOREIGN KEY (firm_user_id) REFERENCES firm_users(id) ON DELETE CASCADE
 constraint firm_active_society.firm_active_society_link_id_fkey FOREIGN KEY (link_id) REFERENCES firm_society_links(id) ON DELETE CASCADE
 constraint firm_active_society.firm_active_society_pkey PRIMARY KEY (session_id)
+constraint firm_code_tries.firm_code_tries_pkey PRIMARY KEY (id)
+constraint firm_consent_texts.firm_consent_texts_kind_check CHECK ((kind = ANY (ARRAY['write'::text, 'audit'::text])))
+constraint firm_consent_texts.firm_consent_texts_pkey PRIMARY KEY (version, kind)
+constraint firm_consents.firm_consents_action_check CHECK ((action = ANY (ARRAY['setup'::text, 'granted'::text, 'declined'::text, 'ended'::text])))
+constraint firm_consents.firm_consents_pkey PRIMARY KEY (id)
+constraint firm_society_invites.firm_society_invites_email_check CHECK ((email = lower(btrim(email))))
+constraint firm_society_invites.firm_society_invites_link_id_fkey FOREIGN KEY (link_id) REFERENCES firm_society_links(id) ON DELETE CASCADE
+constraint firm_society_invites.firm_society_invites_pkey PRIMARY KEY (link_id)
+constraint firm_society_invites.firm_society_invites_token_hash_key UNIQUE (token_hash)
 constraint firm_society_links.firm_society_links_check CHECK (((status = 'ended'::text) = (ended_at IS NOT NULL)))
 constraint firm_society_links.firm_society_links_firm_id_fkey FOREIGN KEY (firm_id) REFERENCES firms(id) ON DELETE CASCADE
 constraint firm_society_links.firm_society_links_kind_check CHECK ((kind = ANY (ARRAY['write'::text, 'audit'::text])))
 constraint firm_society_links.firm_society_links_pkey PRIMARY KEY (id)
+constraint firm_society_links.firm_society_links_route_check CHECK ((route = ANY (ARRAY['support'::text, 'society'::text, 'invite'::text])))
+constraint firm_society_links.firm_society_links_setup_check CHECK (((setup_until IS NULL) OR ((kind = 'write'::text) AND (route = 'invite'::text))))
 constraint firm_society_links.firm_society_links_society_id_fkey FOREIGN KEY (society_id) REFERENCES societies(id) ON DELETE CASCADE
 constraint firm_society_links.firm_society_links_status_check CHECK ((status = ANY (ARRAY['active'::text, 'ended'::text])))
 constraint firm_staff_access.firm_staff_access_firm_user_id_fkey FOREIGN KEY (firm_user_id) REFERENCES firm_users(id) ON DELETE CASCADE
@@ -2773,12 +2820,22 @@ execute _bill_voucher_amount_guard()
 execute _bill_voucher_counts(v vouchers)
 execute _cancel_voucher_core(p_sid text, p_id text, p_reason text, p_deleted_by text)
 execute _change_log_row()
+execute _firm_bearer_email_ok(p_email text)
+execute _firm_by_code(p_code text, p_email text, OUT o_firm_id uuid, OUT o_error text)
 execute _firm_guard_table(p_table text)
+execute _firm_in_setup(p_society_id text)
+execute _firm_link_role(p_kind text, p_setup_until timestamp with time zone, p_society_id uuid)
 execute _firm_open_society()
+execute _firm_owner()
+execute _firm_pick(p jsonb, p_keys text[])
+execute _firm_record_consent()
 execute _firm_refuse_delete()
 execute _firm_refuse_delete_unless_unfinished()
 execute _firm_refuse_opening()
+execute _firm_refuse_view_only()
+execute _firm_send_invite(p_link_id uuid)
 execute _firm_session_society(p_email text, p_session text)
+execute _firm_society_admin()
 execute _fy_balances(p_sid text, p_as_of date)
 execute _fy_close_post(p_sid text, p_no text, p_date date, p_narration text, p_ref text, p_legs jsonb, p_by text)
 execute _is_system_owned_voucher(p_id text, p_ref text) anon,authenticated
@@ -2887,10 +2944,13 @@ execute firm_admin_link(p_firm_code text, p_society_id text, p_kind text, p_appr
 execute firm_admin_staff_access(p_email text, p_society_id text, p_on boolean)
 execute firm_admin_unlink(p_firm_code text, p_society_id text, p_by text, p_reason text)
 execute firm_close_society() authenticated
+execute firm_create_society(p_society_id uuid, p_society jsonb, p_settings jsonb, p_accounts jsonb, p_bearer_name text, p_bearer_email text) authenticated
+execute firm_invite_resend(p_society_id uuid, p_bearer_email text, p_bearer_name text) authenticated
 execute firm_mfa_enroll(p_secret text, p_code text) authenticated
 execute firm_mfa_gen_recovery(p_code text) authenticated
 execute firm_mfa_verify(p_code text) authenticated
 execute firm_mfa_verify_recovery(p_code text) authenticated
+execute firm_my_desk() authenticated
 execute firm_my_societies() authenticated
 execute firm_my_status() authenticated
 execute firm_open_society(p_society_id text) authenticated
@@ -2977,7 +3037,13 @@ execute set_voucher_cheque(p_id text, p_cheque_no text, p_cheque_date text) auth
 execute set_voucher_cleared(p_id text, p_cleared boolean, p_cleared_date text) authenticated
 execute society_email_log(p_limit integer) authenticated
 execute society_empty_tables(p_society_id text, p_tables text[]) authenticated
+execute society_firm_link(p_code text, p_kind text, p_consent_version text) authenticated
+execute society_firm_list() authenticated
+execute society_firm_lookup(p_code text) authenticated
+execute society_firm_remove(p_link_id uuid, p_reason text) authenticated
 execute society_has_users(p_society_id text) authenticated
+execute society_invite_accept(p_token text, p_name text, p_password text, p_keep_firm boolean, p_consent_version text) anon,authenticated
+execute society_invite_read(p_token text) anon,authenticated
 execute subscription_writable(p_sid text)
 execute sync_account_opening_event(p_account_id text, p_target_minor bigint) authenticated
 execute tg_financial_year_for_new_society()
@@ -3013,12 +3079,22 @@ function _bill_voucher_amount_guard() returns trigger security definer set searc
 function _bill_voucher_counts(v vouchers) returns boolean security invoker set search_path="" volatility=i body_md5=baa0dcba96b8bfedca098ff65ab3fd17
 function _cancel_voucher_core(p_sid text, p_id text, p_reason text, p_deleted_by text) returns jsonb security definer set search_path="" volatility=v body_md5=822d402e11c1a1a48a592aeed790bd22
 function _change_log_row() returns trigger security definer set search_path="" volatility=v body_md5=d1db304ab07ad0fe1127a9df871137ed
+function _firm_bearer_email_ok(p_email text) returns boolean security definer set search_path="" volatility=s body_md5=49d966065e9bb727d4d92980f107359f
+function _firm_by_code(p_code text, p_email text, OUT o_firm_id uuid, OUT o_error text) returns record security definer set search_path="" volatility=v body_md5=2062b870511f0fb9bc0ab98f4b3ec515
 function _firm_guard_table(p_table text) returns void security invoker set search_path="" volatility=v body_md5=fdbac5fcdcc10482a2d4c7165d1e28bb
+function _firm_in_setup(p_society_id text) returns boolean security definer set search_path="" volatility=s body_md5=810087d758cfa73878ae7a6867a1cf72
+function _firm_link_role(p_kind text, p_setup_until timestamp with time zone, p_society_id uuid) returns text security definer set search_path="" volatility=s body_md5=5b85b6e275cb7fc1a799e6bb16a6e3c6
 function _firm_open_society() returns text security definer set search_path="" volatility=s body_md5=456e0c02ba30f2ca180a156f0f4b1c08
+function _firm_owner() returns firm_users security definer set search_path="" volatility=s body_md5=aa5943e3e106aba7309f97df92a01d50
+function _firm_pick(p jsonb, p_keys text[]) returns jsonb security invoker set search_path="" volatility=i body_md5=13358971c980239daf8c084293eb7ab4
+function _firm_record_consent() returns trigger security definer set search_path="" volatility=v body_md5=f8fb724118a811d84bcdeb79585b0a9c
 function _firm_refuse_delete() returns trigger security definer set search_path="" volatility=v body_md5=dadb45c4835f717ea092f502d38060ea
 function _firm_refuse_delete_unless_unfinished() returns trigger security definer set search_path="" volatility=v body_md5=ac6ba70745039e9a0f7033ee2d7b6853
-function _firm_refuse_opening() returns trigger security definer set search_path="" volatility=v body_md5=046256e32a370b6220446b36ec19018b
-function _firm_session_society(p_email text, p_session text) returns TABLE(society_id text, role text) security definer set search_path="" volatility=s body_md5=f6cc310105b9ed1ef0abfbbbc32089b7
+function _firm_refuse_opening() returns trigger security definer set search_path="" volatility=v body_md5=d290adfdb677f3c1e719864dfcec406c
+function _firm_refuse_view_only() returns trigger security definer set search_path="" volatility=v body_md5=43b7da924801500e2516bd22637303b2
+function _firm_send_invite(p_link_id uuid) returns void security definer set search_path="" volatility=v body_md5=c8ed880cb3e4af5f5ba628bf8c84c6a0
+function _firm_session_society(p_email text, p_session text) returns TABLE(society_id text, role text) security definer set search_path="" volatility=s body_md5=b4619d22cdb3295ca64eb6996f52cac5
+function _firm_society_admin() returns TABLE(society_id text, name text, email text) security definer set search_path="" volatility=s body_md5=c2d52818f2a444895ed2a8c701573743
 function _fy_balances(p_sid text, p_as_of date) returns TABLE(account_id text, net bigint) security definer set search_path=public volatility=s body_md5=d12457e193eda26e9a96ada58fe6c148
 function _fy_close_post(p_sid text, p_no text, p_date date, p_narration text, p_ref text, p_legs jsonb, p_by text) returns text security definer set search_path=public volatility=v body_md5=328fa54a9cbd76e36f688dc78e8fe829
 function _is_system_owned_voucher(p_id text, p_ref text) returns text security invoker volatility=i body_md5=69247e6a87a8212812831d2c194b68f6
@@ -3107,7 +3183,7 @@ function base32_decode(p_in text) returns bytea security invoker volatility=i bo
 function cancel_stock_document(p_kind text, p_id text, p_reason text, p_by text) returns jsonb security definer set search_path="" volatility=v body_md5=76e9263a36c592a383a09d46a4182d87
 function cancel_voucher(p_id text, p_reason text, p_deleted_by text) returns jsonb security definer set search_path="" volatility=v body_md5=fff093936821d9bb3b232ed3be827d1d
 function claim_email_health_alert(p_site jsonb) returns jsonb security definer set search_path=public volatility=v body_md5=473e71e0104e510043f432ba78e47595
-function claim_outbox(p_limit integer, p_daily_cap integer) returns SETOF notification_outbox security definer set search_path=public volatility=v body_md5=a728976bd89266c2bf60a737b650a59d
+function claim_outbox(p_limit integer, p_daily_cap integer) returns SETOF notification_outbox security definer set search_path=public volatility=v body_md5=d0e9c23bfe7571a0903967877cbf0461
 function close_financial_year(p_fy_label text, p_authority text, p_closing_stock_minor bigint) returns jsonb security definer set search_path=public volatility=v body_md5=cc5bcd423467c98deb9ae1e304f778a0
 function complete_outbox(p_id uuid, p_ok boolean, p_provider_id text, p_error text, p_retryable boolean) returns text security definer set search_path=public volatility=v body_md5=a2410b72050f33159e453564b9a82806
 function compliance_reminder_targets() returns TABLE(society_id text, society_name text, state text, tan boolean, gstin boolean, has_employees boolean, filed_ids text[]) security definer set search_path=public volatility=s body_md5=8e5302f6346073ca367123d781c6f2a6
@@ -3127,13 +3203,16 @@ function firm_admin_link(p_firm_code text, p_society_id text, p_kind text, p_app
 function firm_admin_staff_access(p_email text, p_society_id text, p_on boolean) returns text security invoker set search_path="" volatility=v body_md5=7dc732a866b7f447a2a5e29c2eb6955b
 function firm_admin_unlink(p_firm_code text, p_society_id text, p_by text, p_reason text) returns text security invoker set search_path="" volatility=v body_md5=1e6c8fb5834acbfd9a1d215b7facd30c
 function firm_close_society() returns void security definer set search_path="" volatility=v body_md5=1c1e518d71ebcba3a82b473f6754859f
+function firm_create_society(p_society_id uuid, p_society jsonb, p_settings jsonb, p_accounts jsonb, p_bearer_name text, p_bearer_email text) returns jsonb security definer set search_path="" volatility=v body_md5=b18792bcf1554f780cb942670c8bc23c
+function firm_invite_resend(p_society_id uuid, p_bearer_email text, p_bearer_name text) returns jsonb security definer set search_path="" volatility=v body_md5=2d2a46b6a71373e805fd2145044765d2
 function firm_mfa_enroll(p_secret text, p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=186017ab01eb1dee639e944faf14441e
 function firm_mfa_gen_recovery(p_code text) returns text[] security definer set search_path=public, extensions volatility=v body_md5=a1eb9f5b6b6bd90a7818736baf6c4f60
 function firm_mfa_verify(p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=a661109f93d329087ec6a34ebb663e1b
 function firm_mfa_verify_recovery(p_code text) returns boolean security definer set search_path=public, extensions volatility=v body_md5=9fc79cbcb2fe1eabacdbb29be334f91e
+function firm_my_desk() returns jsonb security definer set search_path="" volatility=s body_md5=252cac1153021c10b17ec3c6cd69f5d5
 function firm_my_societies() returns TABLE(society_id text, society_name text, kind text) security definer set search_path="" volatility=s body_md5=ccf9cc66ae97287aef8682148e6c1717
-function firm_my_status() returns jsonb security definer set search_path="" volatility=s body_md5=9a6475d01741e64ce38c8538687af256
-function firm_open_society(p_society_id text) returns jsonb security definer set search_path="" volatility=v body_md5=b017f2d284a37307fbeb1d6a9128383f
+function firm_my_status() returns jsonb security definer set search_path="" volatility=s body_md5=1e0f4d743d1f09a484d30e954d53b95e
+function firm_open_society(p_society_id text) returns jsonb security definer set search_path="" volatility=v body_md5=da63ec6c9e20e634c594f435a45389ca
 function force_blank_society_user_password() returns trigger security invoker set search_path="" volatility=v body_md5=41b690b3a30e4781a33885f3080774e4
 function get_all_societies() returns TABLE(id text, name text, registration_no text, society_type text, district text, state text, plan text, trial_ends_at date, plan_expires_at date, is_locked boolean, subscription_notes text, created_at timestamp with time zone) security definer set search_path=public, extensions volatility=v body_md5=fcc1bd45b4c1f11ab6e92f279861865c
 function get_current_society_id() returns text security definer set search_path="" volatility=s body_md5=77cab3056292a18d3817c698d2d2149a
@@ -3217,9 +3296,15 @@ function set_voucher_cheque(p_id text, p_cheque_no text, p_cheque_date text) ret
 function set_voucher_cleared(p_id text, p_cleared boolean, p_cleared_date text) returns jsonb security definer set search_path="" volatility=v body_md5=b36ea3e9a22fc54db8f465f0bc711d81
 function society_email_log(p_limit integer) returns TABLE(created_at timestamp with time zone, template_key text, recipient text, status text, attempts integer, sent_at timestamp with time zone, delivery_status text, last_error text) security definer set search_path=public volatility=s body_md5=fbc70f3fb3037ca8747423f36165e7d0
 function society_empty_tables(p_society_id text, p_tables text[]) returns text[] security invoker set search_path=public volatility=s body_md5=0bf9d928254be5624e7eace4faf55868
+function society_firm_link(p_code text, p_kind text, p_consent_version text) returns jsonb security definer set search_path="" volatility=v body_md5=526aa1a02d8949cecbf5df1a33e2f9a8
+function society_firm_list() returns jsonb security definer set search_path="" volatility=s body_md5=06efd7e0971b2a199ac672023a9c1c85
+function society_firm_lookup(p_code text) returns jsonb security definer set search_path="" volatility=v body_md5=250b0f42acd56ec9b825c5ccca2d6ee3
+function society_firm_remove(p_link_id uuid, p_reason text) returns jsonb security definer set search_path="" volatility=v body_md5=0712c6b82fe26144bb3c542619cf8b8f
 function society_has_users(p_society_id text) returns boolean security definer set search_path=public volatility=s body_md5=8261cf89c88842a51680dcd2a999c464
+function society_invite_accept(p_token text, p_name text, p_password text, p_keep_firm boolean, p_consent_version text) returns jsonb security definer set search_path="" volatility=v body_md5=8cdbef65d536d842cfb4098df346dbee
+function society_invite_read(p_token text) returns jsonb security definer set search_path="" volatility=s body_md5=fde0c5bd1835df0ef7109f1879d9b0d4
 function subscription_writable(p_sid text) returns boolean security definer set search_path="" volatility=s body_md5=b6c08c485b8cdbd67f7d9f3bb990a758
-function sync_account_opening_event(p_account_id text, p_target_minor bigint) returns jsonb security definer set search_path="" volatility=v body_md5=be62e938f587e9f825b3ad8c5c888178
+function sync_account_opening_event(p_account_id text, p_target_minor bigint) returns jsonb security definer set search_path="" volatility=v body_md5=49934f5e24af9970e3f4fd670991a290
 function tg_financial_year_for_new_society() returns trigger security definer set search_path=public volatility=v body_md5=7552c072237cc250ad4d5dc91bd6e0fa
 function tg_invoice_partner_commission() returns trigger security definer set search_path=public, extensions volatility=v body_md5=178574bc2dac3932e88581af29222923
 function tg_new_society_trial() returns trigger security definer set search_path=public volatility=v body_md5=6397a65280e52430c7e7c610ad54c5ca
@@ -3363,6 +3448,10 @@ grant financial_years.authenticated REFERENCES,SELECT,TRIGGER
 grant financial_years.service_role DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 grant firm_access_switch.service_role SELECT
 grant firm_active_society.service_role SELECT
+grant firm_code_tries.service_role SELECT
+grant firm_consent_texts.service_role SELECT
+grant firm_consents.service_role SELECT
+grant firm_society_invites.service_role SELECT
 grant firm_society_links.service_role SELECT
 grant firm_staff_access.service_role SELECT
 grant firm_users.service_role SELECT
@@ -3697,6 +3786,8 @@ index CREATE INDEX idx_elections_society ON public.elections USING btree (societ
 index CREATE INDEX idx_eway_bills_society ON public.eway_bills USING btree (society_id)
 index CREATE INDEX idx_feedback_created ON public.feedback USING btree (created_at DESC)
 index CREATE INDEX idx_feedback_status ON public.feedback USING btree (status)
+index CREATE INDEX idx_firm_code_tries ON public.firm_code_tries USING btree (email, at)
+index CREATE INDEX idx_firm_consents_society ON public.firm_consents USING btree (society_id, at)
 index CREATE INDEX idx_firm_society_links_society ON public.firm_society_links USING btree (society_id)
 index CREATE INDEX idx_firm_users_firm ON public.firm_users USING btree (firm_id)
 index CREATE INDEX idx_housing_amc_society ON public.housing_amc USING btree (society_id)
@@ -3789,6 +3880,7 @@ index CREATE INDEX vouchers_jurisdiction_idx ON public.vouchers USING btree (soc
 index CREATE UNIQUE INDEX accounts_society_code_uniq ON public.accounts USING btree (society_id, code) WHERE (code IS NOT NULL)
 index CREATE UNIQUE INDEX financial_years_one_closing ON public.financial_years USING btree (society_id) WHERE (status = 'closing'::text)
 index CREATE UNIQUE INDEX financial_years_one_open ON public.financial_years USING btree (society_id) WHERE (status = 'open'::text)
+index CREATE UNIQUE INDEX firm_consent_texts_one_current ON public.firm_consent_texts USING btree (kind) WHERE is_current
 index CREATE UNIQUE INDEX firm_society_links_one_live ON public.firm_society_links USING btree (firm_id, society_id) WHERE (status = 'active'::text)
 index CREATE UNIQUE INDEX housing_complaints_no_uniq ON public.housing_complaints USING btree (society_id, "complaintNo") WHERE ("isDeleted" = false)
 index CREATE UNIQUE INDEX housing_parking_slot_uniq ON public.housing_parking USING btree (society_id, "slotNo") WHERE ("isDeleted" = false)
@@ -4322,6 +4414,10 @@ table feedback rls=t force=f
 table financial_years rls=t force=f
 table firm_access_switch rls=t force=f
 table firm_active_society rls=t force=f
+table firm_code_tries rls=t force=f
+table firm_consent_texts rls=t force=f
+table firm_consents rls=t force=f
+table firm_society_invites rls=t force=f
 table firm_society_links rls=t force=f
 table firm_staff_access rls=t force=f
 table firm_users rls=t force=f
@@ -4591,6 +4687,7 @@ trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.error_log FOR EACH
 trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.eway_bills FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.feedback FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.financial_years FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.firm_consents FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.godowns FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_amc FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER firm_no_delete BEFORE DELETE ON public.housing_buildings FOR EACH STATEMENT WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_delete()
@@ -4741,6 +4838,8 @@ trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON publi
 trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.work_orders FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.worker_advances FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
 trigger CREATE TRIGGER firm_no_soft_delete BEFORE UPDATE OF "isDeleted" ON public.workers FOR EACH ROW WHEN (((CURRENT_USER = 'authenticated'::name) AND COALESCE(new."isDeleted", false) AND (NOT COALESCE(old."isDeleted", false)))) EXECUTE FUNCTION _firm_refuse_delete()
+trigger CREATE TRIGGER firm_record_consent AFTER INSERT OR UPDATE ON public.firm_society_links FOR EACH ROW EXECUTE FUNCTION _firm_record_consent()
+trigger CREATE TRIGGER firm_view_only BEFORE INSERT OR UPDATE ON public.audit_objections FOR EACH ROW WHEN ((CURRENT_USER = 'authenticated'::name)) EXECUTE FUNCTION _firm_refuse_view_only()
 trigger CREATE TRIGGER member_id_blank_to_null BEFORE INSERT OR UPDATE ON public.loans FOR EACH ROW EXECUTE FUNCTION _member_id_blank_to_null()
 trigger CREATE TRIGGER member_id_blank_to_null BEFORE INSERT OR UPDATE ON public.vouchers FOR EACH ROW EXECUTE FUNCTION _member_id_blank_to_null()
 trigger CREATE TRIGGER members_fy_lock_guard BEFORE INSERT OR DELETE OR UPDATE ON public.members FOR EACH ROW EXECUTE FUNCTION members_fy_lock_guard()

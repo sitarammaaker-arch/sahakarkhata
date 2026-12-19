@@ -2252,17 +2252,162 @@ export type Database = {
           },
         ]
       }
+      firm_code_tries: {
+        Row: {
+          at: string
+          email: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          email: string
+          id?: never
+        }
+        Update: {
+          at?: string
+          email?: string
+          id?: never
+        }
+        Relationships: []
+      }
+      firm_consent_texts: {
+        Row: {
+          created_at: string
+          is_current: boolean
+          kind: string
+          text_en: string
+          text_hi: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          is_current?: boolean
+          kind: string
+          text_en: string
+          text_hi: string
+          version: string
+        }
+        Update: {
+          created_at?: string
+          is_current?: boolean
+          kind?: string
+          text_en?: string
+          text_hi?: string
+          version?: string
+        }
+        Relationships: []
+      }
+      firm_consents: {
+        Row: {
+          action: string
+          at: string
+          by_email: string | null
+          by_name: string | null
+          firm_id: string
+          firm_name: string
+          id: number
+          kind: string
+          link_id: string
+          reason: string | null
+          route: string
+          society_id: string
+          text_en: string | null
+          text_hi: string | null
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          at?: string
+          by_email?: string | null
+          by_name?: string | null
+          firm_id: string
+          firm_name: string
+          id?: never
+          kind: string
+          link_id: string
+          reason?: string | null
+          route: string
+          society_id: string
+          text_en?: string | null
+          text_hi?: string | null
+          version?: string | null
+        }
+        Update: {
+          action?: string
+          at?: string
+          by_email?: string | null
+          by_name?: string | null
+          firm_id?: string
+          firm_name?: string
+          id?: never
+          kind?: string
+          link_id?: string
+          reason?: string | null
+          route?: string
+          society_id?: string
+          text_en?: string | null
+          text_hi?: string | null
+          version?: string | null
+        }
+        Relationships: []
+      }
+      firm_society_invites: {
+        Row: {
+          accepted_at: string | null
+          email: string
+          expires_at: string
+          link_id: string
+          name: string
+          sent_at: string[]
+          token_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          email: string
+          expires_at: string
+          link_id: string
+          name: string
+          sent_at?: string[]
+          token_hash?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          email?: string
+          expires_at?: string
+          link_id?: string
+          name?: string
+          sent_at?: string[]
+          token_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_society_invites_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: true
+            referencedRelation: "firm_society_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_society_links: {
         Row: {
           approved_at: string
           approved_by: string | null
+          approved_email: string | null
           consent_version: string | null
           ended_at: string | null
           ended_by: string | null
+          ended_email: string | null
           ended_reason: string | null
           firm_id: string
           id: string
           kind: string
+          route: string
+          setup_until: string | null
           society_id: string
           status: string
         }
@@ -2270,26 +2415,34 @@ export type Database = {
         Insert: {
           approved_at?: string
           approved_by?: string | null
+          approved_email?: string | null
           consent_version?: string | null
           ended_at?: string | null
           ended_by?: string | null
+          ended_email?: string | null
           ended_reason?: string | null
           firm_id: string
           id?: string
           kind: string
+          route?: string
+          setup_until?: string | null
           society_id: string
           status?: string
         }
         Update: {
           approved_at?: string
           approved_by?: string | null
+          approved_email?: string | null
           consent_version?: string | null
           ended_at?: string | null
           ended_by?: string | null
+          ended_email?: string | null
           ended_reason?: string | null
           firm_id?: string
           id?: string
           kind?: string
+          route?: string
+          setup_until?: string | null
           society_id?: string
           status?: string
         }
@@ -8814,12 +8967,51 @@ export type Database = {
         }
         Returns: Json
       }
+      _firm_bearer_email_ok: { Args: { p_email: string }; Returns: boolean }
+      _firm_by_code: {
+        Args: { p_code: string; p_email: string }
+        Returns: Record<string, unknown>
+      }
       _firm_guard_table: { Args: { p_table: string }; Returns: undefined }
+      _firm_in_setup: { Args: { p_society_id: string }; Returns: boolean }
+      _firm_link_role: {
+        Args: { p_kind: string; p_setup_until: string; p_society_id: string }
+        Returns: string
+      }
       _firm_open_society: { Args: Record<PropertyKey, never>; Returns: string }
+      _firm_owner: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          email: string
+          firm_id: string
+          id: string
+          is_active: boolean
+          mfa_enabled: boolean
+          name: string
+          role: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "firm_users"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _firm_pick: { Args: { p: Json; p_keys: string[] }; Returns: Json }
+      _firm_send_invite: { Args: { p_link_id: string }; Returns: undefined }
       _firm_session_society: {
         Args: { p_email: string; p_session: string }
         Returns: {
           role: string
+          society_id: string
+        }[]
+      }
+      _firm_society_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          name: string
           society_id: string
         }[]
       }
@@ -9597,6 +9789,25 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      firm_create_society: {
+        Args: {
+          p_accounts: Json
+          p_bearer_email: string
+          p_bearer_name: string
+          p_settings: Json
+          p_society: Json
+          p_society_id: string
+        }
+        Returns: Json
+      }
+      firm_invite_resend: {
+        Args: {
+          p_bearer_email?: string
+          p_bearer_name?: string
+          p_society_id: string
+        }
+        Returns: Json
+      }
       firm_mfa_enroll: {
         Args: { p_code: string; p_secret: string }
         Returns: boolean
@@ -9604,6 +9815,7 @@ export type Database = {
       firm_mfa_gen_recovery: { Args: { p_code: string }; Returns: string[] }
       firm_mfa_verify: { Args: { p_code: string }; Returns: boolean }
       firm_mfa_verify_recovery: { Args: { p_code: string }; Returns: boolean }
+      firm_my_desk: { Args: Record<PropertyKey, never>; Returns: Json }
       firm_my_societies: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9970,7 +10182,28 @@ export type Database = {
         Args: { p_society_id: string; p_tables: string[] }
         Returns: string[]
       }
+      society_firm_link: {
+        Args: { p_code: string; p_consent_version: string; p_kind: string }
+        Returns: Json
+      }
+      society_firm_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      society_firm_lookup: { Args: { p_code: string }; Returns: Json }
+      society_firm_remove: {
+        Args: { p_link_id: string; p_reason?: string }
+        Returns: Json
+      }
       society_has_users: { Args: { p_society_id: string }; Returns: boolean }
+      society_invite_accept: {
+        Args: {
+          p_consent_version?: string
+          p_keep_firm: boolean
+          p_name: string
+          p_password: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      society_invite_read: { Args: { p_token: string }; Returns: Json }
       subscription_writable: { Args: { p_sid: string }; Returns: boolean }
       sync_account_opening_event: {
         Args: { p_account_id: string; p_target_minor?: number }
