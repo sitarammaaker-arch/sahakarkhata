@@ -1,10 +1,11 @@
 /**
- * Firm Workspace phase 2 (migration 212): linking, removing, setting up a society, joining it. Who may do what is decided
+ * Firm Workspace phases 2 and 3 (migrations 212, 214): linking, removing, setting up a society, joining it, the firm's staff. Who may do what is decided
  * by the database; these calls only carry the answer. A refusal arrives as { ok: false, error: <word> }; a call that did
  * not get an answer is 'unreachable' and is never shown as done.
  */
 import { getSupabase } from '@/lib/supabaseLazy';
 import { tr } from '@/lib/uiLang';
+import type { SocietySummary } from '@/lib/firm/overview';
 
 export type LinkKind = 'write' | 'audit';
 export interface ConsentText { version: string; hi: string; en: string }
@@ -17,6 +18,11 @@ export interface SocietyFirms { accessOn: boolean; canChange: boolean; links: So
 export interface WaitingSociety { societyId: string; societyName: string; bearerName: string; bearerEmail: string; setupUntil: string; viewOnly: boolean; linkExpiresAt: string }
 export interface FirmDeskData { code: string; waiting: WaitingSociety[] }
 export interface SocietyInvite { societyName: string; registrationNo: string; firmName: string; firmKind: string; name: string; email: string; consent: ConsentText }
+
+export interface StaffUser { id: string; name: string; email: string; active: boolean; mfa: boolean; societies: string[] }
+export interface StaffInvite { id: string; name: string; email: string; expiresAt: string }
+export interface StaffData { limit: number; used: number; staff: StaffUser[]; invites: StaffInvite[] }
+export interface StaffInvitation { firmName: string; firmKind: string; name: string; email: string }
 
 export type Answer<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -42,12 +48,24 @@ export const readInvite = (token: string) => ask<SocietyInvite>('society_invite_
 export const acceptInvite = (token: string, name: string, password: string, keepFirm: boolean, version: string) =>
   ask<{ email: string }>('society_invite_accept', { p_token: token, p_name: name, p_password: password, p_keep_firm: keepFirm, p_consent_version: keepFirm ? version : null });
 
+// 214
+export const readOverview = () => ask<{ societies: SocietySummary[] }>('firm_society_overview');
+export const listStaff = () => ask<StaffData>('firm_staff_list');
+export const inviteStaff = (name: string, email: string) => ask<object>('firm_staff_invite', { p_name: name, p_email: email });
+export const cancelStaffInvite = (id: string) => ask<object>('firm_staff_invite_cancel', { p_invite_id: id });
+export const setStaffActive = (id: string, on: boolean) => ask<object>('firm_staff_set_active', { p_user_id: id, p_on: on });
+export const setStaffAccess = (id: string, societyId: string, on: boolean) => ask<object>('firm_staff_set_access', { p_user_id: id, p_society_id: societyId, p_on: on });
+export const resetStaff2fa = (id: string) => ask<object>('firm_staff_reset_2fa', { p_user_id: id });
+export const readStaffInvite = (token: string) => ask<StaffInvitation>('firm_staff_invite_read', { p_token: token });
+export const acceptStaffInvite = (token: string, name: string, password: string) =>
+  ask<{ email: string }>('firm_staff_invite_accept', { p_token: token, p_name: name, p_password: password });
+
 export const firmKindLabel = (k: string): string =>
   k === 'accountant' ? tr('बाहरी accountant', 'Outside accountant') : k === 'ca' ? tr('CA firm', 'CA firm') : k === 'advocate' ? tr('Advocate', 'Advocate') : 'Firm';
 export const linkKindLabel = (k: LinkKind): string =>
   k === 'write' ? tr('लेखन: एंट्री, सुधार और रिपोर्ट', 'Writing: entries, corrections and reports') : tr('ऑडिट: देखना, रिपोर्ट और आपत्ति', 'Audit: view, reports and objections');
 
-/** Every error word of migration 212, in the reader's language. */
+/** Every error word of migrations 212 and 214, in the reader's language. */
 export function linkErrorText(error: string): string {
   switch (error) {
     case 'code_not_found': return tr('इस code की कोई firm नहीं मिली। Firm से code दोबारा पूछें।', 'No firm has this code. Please check it with the firm.');
@@ -65,6 +83,12 @@ export function linkErrorText(error: string): string {
     case 'bad_names': return tr('नाम और पंजीकरण संख्या ठीक से भरें। नाम में link या < > न लिखें।', 'Please fill the names and registration number properly, without links or < >.');
     case 'too_many_sends': return tr('एक दिन में 3 बार से ज़्यादा न्योता नहीं भेजा जा सकता। कल कोशिश करें।', 'An invitation can be sent 3 times a day. Please try tomorrow.');
     case 'not_waiting': return tr('यह समिति अब न्योते का इंतज़ार नहीं कर रही।', 'This society is no longer waiting for an invitation.');
+    case 'staff_exists': return tr('यह ईमेल आपकी firm में पहले से है। बंद हो तो नीचे की सूची से चालू करें।', 'This email is already in your firm. If it is switched off, switch it on in the list below.');
+    case 'staff_email': return tr('इस ईमेल पर staff का login नहीं बन सकता। ऐसा सही ईमेल दें जिससे सहकार लेखा पर कोई login न हो।', 'A staff login cannot be made for this email. Give a valid email that has no login on SahakarLekha.');
+    case 'staff_name': return tr('नाम ठीक से भरें, कम से कम 2 अक्षर। नाम में link या < > न लिखें।', 'Please fill the name properly: at least 2 letters, without links or < >.');
+    case 'staff_limit': return tr('Staff की सीमा पूरी है। किसी को बंद करें या कोई रुका न्योता वापस लें।', 'The staff limit is reached. Switch someone off or withdraw a waiting invitation.');
+    case 'staff_gone': return tr('यह staff या न्योता अब सूची में नहीं है। सूची दोबारा देखें।', 'This person or invitation is no longer in the list. Please check the list again.');
+    case 'society_gone': return tr('यह समिति अब आपकी firm से जुड़ी नहीं है।', 'This society is no longer linked to your firm.');
     case 'nothing': case 'bad_link': return tr('यह link अब काम का नहीं है। 7 दिन पूरे हो गए, नया न्योता भेजा गया, या इसे इस्तेमाल कर लिया गया है। Firm से नया न्योता मँगाएँ, या login करें।', 'This link no longer works. Seven days have passed, a newer invitation was sent, or it was already used. Ask the firm for a new one, or sign in.');
     case 'password_short': return tr('पासवर्ड कम से कम 6 अक्षर का रखें।', 'The password must have at least 6 characters.');
     case 'choose_firm': return tr('चुनें कि firm को रखना है या नहीं।', 'Choose whether to keep the firm.');

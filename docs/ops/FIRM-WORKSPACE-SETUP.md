@@ -1,4 +1,4 @@
-# Firm Workspace: चालू करने और firm जोड़ने के कदम (चरण 1 और 2)
+# Firm Workspace: चालू करने और firm जोड़ने के कदम (चरण 1 से 3)
 
 चरण 2 से समिति का Admin खुद firm जोड़ता और हटाता है, और firm नई समिति बना सकती है। `<...>` वाली जगह असली जानकारी भरें।
 
@@ -11,6 +11,12 @@
 4. **Edge Function deploy करें** (1): `send-worker`। इसके बिना न्योते का ईमेल नहीं जाएगा। वही command और flag लें जो पहले लेते आए हैं।
 
 Firm की पहुँच अब भी **बंद** है।
+
+## एक बार: चरण 3 चालू करना
+1. **Merge से पहले:** SQL Editor में `supabase/migrations/214_firm_staff_and_overview.sql` पूरा चलाएँ। आख़िर में यह दिखना चाहिए: `new_tables 2, new_functions 9, staff_invites 0, switch_on false, migration 1`।
+2. Schema snapshot और DB types ताज़ा करें (यह Claude से करवाएँ)। ये उसी PR में जाते हैं।
+3. **PR merge करें** और site के deploy होने तक रुकें।
+4. **`send-worker` deploy करें।** इसके बिना staff के न्योते का ईमेल नहीं जाएगा।
 
 चरण 1 में यही काम `211_firm_workspace.sql` और 9 Edge Functions से हुआ था (PR 972, 19-12-2026)।
 
@@ -34,11 +40,22 @@ Firm की पहुँच अब भी **बंद** है।
    select public.firm_admin_create('<firm का नाम>', 'ca', '<ईमेल>', '<मालिक का नाम>', '<घोषणा: सरकारी कर्मचारी नहीं>');
    ```
    प्रकार: `accountant`, `ca`, `advocate` या `other`।
-3. Firm के staff के लिए (पहले कदम 1 से उसका login बनाएँ; समिति पहले जुड़ी होनी चाहिए):
+3. Firm का staff मालिक खुद जोड़ता है: `/firm` → "Staff जोड़ें" (10 तक)। वही तय करता है कि कौन किस समिति में काम करे, और login बंद कर सकता है।
+4. **मालिक का फ़ोन खो जाए और recovery कोड भी न हों:** staff का 2FA मालिक खोलता है, मालिक का सिर्फ़ हम। पहले फ़ोन पर बात करके पहचान पक्की करें, फिर:
    ```sql
-   select public.firm_admin_add_user('<firm code>', '<staff का ईमेल>', '<नाम>');
-   select public.firm_admin_staff_access('<staff का ईमेल>', '<समिति की id>', true);
+   begin;
+   update public.firm_users set mfa_enabled = false, mfa_reset_at = now() where email = '<मालिक का ईमेल>' and role = 'owner';
+   delete from public.user_mfa where email = '<मालिक का ईमेल>';
+   delete from public.user_mfa_recovery where email = '<मालिक का ईमेल>';
+   delete from public.mfa_verified_sessions where email = '<मालिक का ईमेल>';
+   commit;
    ```
+   फिर मालिक logout करके password से login करे और नए फ़ोन पर 2FA लगाए।
+
+Firm के मालिक ने staff के साथ क्या किया, यह देखना:
+```sql
+select g.at, g.by_email, g.action, g.target, g.detail from public.firm_log g join public.firms f on f.id = g.firm_id where f.code = '<firm code>' order by g.id desc;
+```
 
 ## समिति और firm को जोड़ना
 - **समिति पहले से है:** firm अपना code समिति के Admin को देती है। Admin: सेटिंग्स → उपयोगकर्ता प्रबंधन → "Firm जोड़ें"।
@@ -73,5 +90,6 @@ select at, action, kind, version, by_name, by_email, firm_name, reason from publ
 
 ## वापस लेना
 पहले सिर्फ़ `firm_access_set(false, ...)` से काम चलाएँ। पूरा वापस लेना हो तो इसी क्रम में:
-1. `supabase/migrations/212_firm_links_and_invites_down.sql`: सहमति का रिकॉर्ड मिट जाता है, इसलिए पहले `firm_consents` की copy रखें। जिन समितियों को पदाधिकारी ने स्वीकार नहीं किया, उनसे firm हट जाती है।
-2. `supabase/migrations/211_firm_workspace_down.sql`: firm, उनके user और जुड़ाव भी मिट जाते हैं।
+1. `supabase/migrations/214_firm_staff_and_overview_down.sql`: रुके न्योते और `firm_log` मिट जाते हैं। जुड़ चुके staff का login और समितियाँ बनी रहती हैं।
+2. `supabase/migrations/212_firm_links_and_invites_down.sql`: सहमति का रिकॉर्ड मिट जाता है, इसलिए पहले `firm_consents` की copy रखें। जिन समितियों को पदाधिकारी ने स्वीकार नहीं किया, उनसे firm हट जाती है।
+3. `supabase/migrations/211_firm_workspace_down.sql`: firm, उनके user और जुड़ाव भी मिट जाते हैं।

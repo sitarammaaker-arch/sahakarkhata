@@ -344,7 +344,7 @@ for (const e of REGISTRY) {
 // gate lives in scripts/test-schema-drift.mjs; this is the semantic version of it.
 const T12_ADOPTED = ['recoverables', 'kachi_aarat_entries', 'p7_entries'];
 // 211: the firm access tables are not society data — see KNOWN_EXCLUSIONS in test-schema-drift.mjs.
-const NOT_SOCIETY_DATA = new Set(['firms', 'firm_users', 'firm_society_links', 'firm_staff_access', 'firm_active_society', 'firm_access_switch', 'firm_consent_texts', 'firm_consents', 'firm_society_invites', 'firm_code_tries']);
+const NOT_SOCIETY_DATA = new Set(['firms', 'firm_users', 'firm_society_links', 'firm_staff_access', 'firm_active_society', 'firm_access_switch', 'firm_consent_texts', 'firm_consents', 'firm_society_invites', 'firm_code_tries', 'firm_staff_invites', 'firm_log']);
 const sqlTables = [...schema.keys()].filter(t => !NOT_SOCIETY_DATA.has(t)).sort();
 const declaredTables = new Set(REGISTRY.map(e => e.table));
 const undeclared = sqlTables.filter(t => !declaredTables.has(t));

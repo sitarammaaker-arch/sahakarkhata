@@ -56,6 +56,8 @@ const KNOWN_EXCLUSIONS = Object.freeze({
   firm_consent_texts: 'the wording of the consent (212), the same for every society; not a society\'s records',
   firm_consents: 'who allowed or removed a firm, when and in which words (212): evidence. A restore must not be able to rewrite it',
   firm_society_invites: 'hashes of invitation links (212); an old copy must not make a used link work again',
+  firm_staff_invites: 'hashes of invitation links (214); an old copy must not make a used link work again',
+  firm_log: 'what a firm owner did with its staff (214): evidence about the firm, not a society\'s records',
   firm_code_tries: 'wrong firm codes typed in the last day (212); a counter, not records',
 });
 

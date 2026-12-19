@@ -2354,6 +2354,45 @@ export type Database = {
         }
         Relationships: []
       }
+      firm_log: {
+        Row: {
+          action: string
+          at: string
+          by_email: string | null
+          detail: string | null
+          firm_id: string
+          id: number
+          target: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          at?: string
+          by_email?: string | null
+          detail?: string | null
+          firm_id: string
+          id?: never
+          target: string
+        }
+        Update: {
+          action?: string
+          at?: string
+          by_email?: string | null
+          detail?: string | null
+          firm_id?: string
+          id?: never
+          target?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_log_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_society_invites: {
         Row: {
           accepted_at: string | null
@@ -2497,6 +2536,45 @@ export type Database = {
           },
         ]
       }
+      firm_staff_invites: {
+        Row: {
+          created_at: string
+          email: string
+          expires_at: string
+          firm_id: string
+          id: string
+          name: string
+          token_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          expires_at: string
+          firm_id: string
+          id?: string
+          name: string
+          token_hash?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          expires_at?: string
+          firm_id?: string
+          id?: string
+          name?: string
+          token_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_staff_invites_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_users: {
         Row: {
           created_at: string
@@ -2505,10 +2583,12 @@ export type Database = {
           id: string
           is_active: boolean
           mfa_enabled: boolean
+          mfa_reset_at: string | null
           name: string
           role: string
+          _firm_end_sessions: undefined | null
         }
-        ComputedFields: never
+        ComputedFields: "_firm_end_sessions"
         Insert: {
           created_at?: string
           email: string
@@ -2516,6 +2596,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           mfa_enabled?: boolean
+          mfa_reset_at?: string | null
           name: string
           role: string
         }
@@ -2526,6 +2607,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           mfa_enabled?: boolean
+          mfa_reset_at?: string | null
           name?: string
           role?: string
         }
@@ -8972,11 +9054,32 @@ export type Database = {
         Args: { p_code: string; p_email: string }
         Returns: Record<string, unknown>
       }
+      _firm_end_sessions: {
+        Args: {
+          p_user: Omit<
+            Database["public"]["Tables"]["firm_users"]["Row"],
+            Database["public"]["Tables"]["firm_users"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
       _firm_guard_table: { Args: { p_table: string }; Returns: undefined }
       _firm_in_setup: { Args: { p_society_id: string }; Returns: boolean }
       _firm_link_role: {
         Args: { p_kind: string; p_setup_until: string; p_society_id: string }
         Returns: string
+      }
+      _firm_note: {
+        Args: {
+          p_action: string
+          p_detail?: string
+          p_owner: Omit<
+            Database["public"]["Tables"]["firm_users"]["Row"],
+            Database["public"]["Tables"]["firm_users"]["ComputedFields"]
+          >
+          p_target: string
+        }
+        Returns: undefined
       }
       _firm_open_society: { Args: Record<PropertyKey, never>; Returns: string }
       _firm_owner: {
@@ -8988,6 +9091,7 @@ export type Database = {
           id: string
           is_active: boolean
           mfa_enabled: boolean
+          mfa_reset_at: string | null
           name: string
           role: string
         }
@@ -9014,6 +9118,72 @@ export type Database = {
           name: string
           society_id: string
         }[]
+      }
+      _firm_staff_invite_by: {
+        Args: { p_token: string }
+        Returns: {
+          created_at: string
+          email: string
+          expires_at: string
+          firm_id: string
+          id: string
+          name: string
+          token_hash: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "firm_staff_invites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _firm_staff_limit: { Args: Record<PropertyKey, never>; Returns: number }
+      _firm_staff_of: {
+        Args: {
+          p_owner: Omit<
+            Database["public"]["Tables"]["firm_users"]["Row"],
+            Database["public"]["Tables"]["firm_users"]["ComputedFields"]
+          >
+          p_user_id: string
+        }
+        Returns: {
+          created_at: string
+          email: string
+          firm_id: string
+          id: string
+          is_active: boolean
+          mfa_enabled: boolean
+          mfa_reset_at: string | null
+          name: string
+          role: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "firm_users"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _firm_staff_used: { Args: { p_firm_id: string }; Returns: number }
+      _firm_user: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          email: string
+          firm_id: string
+          id: string
+          is_active: boolean
+          mfa_enabled: boolean
+          mfa_reset_at: string | null
+          name: string
+          role: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "firm_users"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       _fy_balances: {
         Args: { p_as_of: string; p_sid: string }
@@ -9826,6 +9996,27 @@ export type Database = {
       }
       firm_my_status: { Args: Record<PropertyKey, never>; Returns: Json }
       firm_open_society: { Args: { p_society_id: string }; Returns: Json }
+      firm_society_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      firm_staff_invite: {
+        Args: { p_email: string; p_name: string }
+        Returns: Json
+      }
+      firm_staff_invite_accept: {
+        Args: { p_name: string; p_password: string; p_token: string }
+        Returns: Json
+      }
+      firm_staff_invite_cancel: { Args: { p_invite_id: string }; Returns: Json }
+      firm_staff_invite_read: { Args: { p_token: string }; Returns: Json }
+      firm_staff_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      firm_staff_reset_2fa: { Args: { p_user_id: string }; Returns: Json }
+      firm_staff_set_access: {
+        Args: { p_on: boolean; p_society_id: string; p_user_id: string }
+        Returns: Json
+      }
+      firm_staff_set_active: {
+        Args: { p_on: boolean; p_user_id: string }
+        Returns: Json
+      }
       get_all_societies: {
         Args: Record<PropertyKey, never>
         Returns: {

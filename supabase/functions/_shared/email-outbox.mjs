@@ -143,6 +143,27 @@ export const TEMPLATES = {
     });
   },
 
+  /** A firm's new staff user (migration 214). The link makes their login; only this mail carries it. */
+  firm_staff_invite(row, { appUrl }) {
+    const p = row.payload ?? {};
+    const token = String(p.token ?? '');
+    if (!/^[0-9a-f]{48}$/.test(token)) throw new Error('firm_staff_invite: payload has no token');
+    const firm = String(p.firm_name ?? ''), by = String(p.by ?? '');
+    return notice(row, {
+      subjectHi: `${firm}: staff login का न्योता`,
+      subjectEn: 'Invitation to a staff login',
+      lines: [
+        [`${by} ने आपको सहकार लेखा (accounting software) पर "${firm}" के staff में जोड़ा है।`,
+          `${by} added you to the staff of "${firm}" on SahakarLekha (accounting software).`],
+        ['नीचे के बटन से अपना password बनाएँ। पहली बार login करने पर फ़ोन की authenticator app से 2FA लगाना होगा।',
+          'Use the button below to set your password. At the first login you must set up 2FA with an authenticator app on your phone.'],
+      ],
+      button: { href: `${base(appUrl)}/firm-invite?token=${token}`, hi: 'Login बनाएँ', en: 'Create login' },
+      foot: ['यह link 7 दिन चलेगा। इसे किसी को न भेजें। अगर आप इस firm में काम नहीं करते, तो इस ईमेल को छोड़ दें।',
+        'The link works for 7 days. Do not forward it to anyone. If you do not work in this firm, ignore this email.'],
+    });
+  },
+
   /** society_users role change (migration 143) — a security notice to the affected user. */
   role_changed(row, { appUrl }) {
     const p = row.payload ?? {};

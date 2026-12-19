@@ -402,4 +402,68 @@ export const HELP_EN_PART2: Record<string, HelpTaskEn> = {
     ],
     deepLinkLabel: 'Do the surplus appropriation in SahakarLekha',
   },
+  'link-accounting-firm': {
+    metaTitle: 'How to link or remove a CA or accountant firm | SahakarLekha',
+    metaDescription: 'How a society Admin links an outside accountant, CA or advocate firm by its code, chooses writing or audit, and removes the firm at once.',
+    title: 'How to link or remove a CA or accountant firm',
+    estTime: '3 min',
+    tldr: 'Get the code from the firm → "User Management" → "Link a firm" → enter the code → choose writing or audit → give permission. To end it, press "Remove" there at any time; access stops at once. This feature is still on trial with a few selected firms.',
+    prerequisites: ['Only the society Admin can do this'],
+    steps: [
+      'Get the **code** from the firm. The firm owner sees it under "Add a society" in the firm login.',
+      'Open **"User Management"** from the menu and press **"Link a firm"** under "Linked firms".',
+      'Enter the code and press **"Continue"**. The firm name appears; check that it is the firm you are giving the work to.',
+      'Under "What will the firm do?" choose **writing** (entries, corrections and reports) or **audit** (view, reports and objections). One firm cannot do both.',
+      'Read the permission text, tick the box and press **"Link firm"**.',
+      'To remove it, press **"Remove"** next to the firm in the same list. Access ends right away; the work the firm did and all data stay with the society.',
+    ],
+    commonMistakes: [
+      'Giving the firm the society Admin login. Do not: the firm works with its own login and never asks for the society password.',
+      'Having the firm that wrote the books also audit those years.',
+    ],
+    faqs: [
+      { q: 'Can the firm delete the society data?', a: 'No. A firm cannot delete a row in any register, lock the year or add users.' },
+      { q: 'Does the firm count towards our users?', a: 'No. People of the firm are not counted in the user limit of your plan.' },
+      { q: 'How do we know when the firm opened the society?', a: 'The Audit Trail records which person of the firm opened the society and when.' },
+    ],
+    troubleshooting: [
+      { problem: '"Link a firm" is not shown.', fix: 'This feature is still on trial with a few selected firms, so it is not always on. Also check that you are signed in as the Admin.' },
+      { problem: '"No firm has this code" appeared.', fix: 'Ask the firm for the code again. After 10 wrong codes in an hour you must wait an hour.' },
+      { problem: '"This firm is already linked" appeared.', fix: 'The firm is in the list already. To change the kind of work (writing or audit), remove it with "Remove" first, then link it again.' },
+    ],
+    deepLinkLabel: 'Link a firm in SahakarLekha',
+  },
+
+  'firm-many-societies': {
+    metaTitle: 'One login for the books of many societies: CAs and accountants | SahakarLekha',
+    metaDescription: 'How a CA, accountant or advocate firm opens many cooperative societies with one login, sets up a new society and gives societies to its staff.',
+    title: 'How a firm handles many societies with one login',
+    estTime: '5 min',
+    tldr: 'In the firm login open "My societies" → press a society → work → "Change society" at the top. The owner invites people with "Add staff" and decides who works in which society. This feature is still on trial with a few selected firms.',
+    prerequisites: ['A firm login, which SahakarLekha support creates for now', 'An app such as Google Authenticator on your phone, because 2FA is required'],
+    steps: [
+      'Sign in with the firm email and enter the **6-digit code** from the app. The first time, scan the QR to set up 2FA, and write down the recovery codes and keep them safe.',
+      '**"My societies"** shows the last entry, vouchers this month, waiting approvals, open objections and the plan of each society. The one longest without an entry is at the top.',
+      'Press a society to open it. To go to another one, press **"Change society"** at the top. Only one society is open at a time.',
+      'If the society is already on SahakarLekha, give its Admin the code shown under **"Add a society"**. Only the Admin links the firm.',
+      'If the society is new, press **"Set up a new society"** and give the office-bearer\'s own email. By accepting the invitation that person becomes the Admin. Until then you can enter vouchers and opening balances for 30 days.',
+      'For staff, the owner presses **"Add staff"** and gives a name and email. The person sets a password from the link in the mail.',
+      'Press **"Choose societies"** on the staff member and tick the boxes. A new staff member has no society at first.',
+    ],
+    commonMistakes: [
+      'Using one login for the whole firm. Give each person their own login; only then can you tell who made an entry.',
+      'Giving the firm\'s own email in place of the office-bearer for a new society. The Admin must be a person of the society.',
+    ],
+    faqs: [
+      { q: 'What if a staff member leaves?', a: 'Press "Switch off". They lose every society right away. The entries they made remain.' },
+      { q: 'What if a staff member loses the phone?', a: 'With a recovery code they can still sign in. Without one, the owner presses "Start 2FA over"; the staff member then logs out, signs in with the password and sets up 2FA on the new phone.' },
+      { q: 'How many staff can a firm have?', a: 'Up to 10 for now. Invitations that were sent count too.' },
+    ],
+    troubleshooting: [
+      { problem: '"Another society is open in another tab" appeared.', fix: 'Only one society is open at a time, so that an entry cannot go into the wrong one. Open the society again in the tab you want to work in.' },
+      { problem: '"Your access to this society has ended" appeared.', fix: 'The society removed the firm, or firm access is paused for now. Work saved earlier is safe with the society. Please talk to the society Admin.' },
+      { problem: 'A staff member sees "You have not been given a society yet".', fix: 'The owner presses "Choose societies" on that staff member in the owner login and gives a society.' },
+    ],
+    deepLinkLabel: 'Go to the firm login',
+  },
 };

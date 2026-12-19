@@ -10,7 +10,6 @@ export interface FirmStatus {
   mfaEnabled: boolean; mfaPending: boolean; active: boolean; accessOn: boolean;
   open: { societyId: string; role: 'accountant' | 'auditor' | 'viewer'; societyName: string; setup?: boolean } | null;
 }
-export interface FirmSociety { society_id: string; society_name: string; kind: 'write' | 'audit' }
 
 /** null = this login is not a firm user; 'unreachable' = the question was not answered. */
 export async function readFirmStatus(): Promise<FirmStatus | null | 'unreachable'> {
@@ -20,24 +19,17 @@ export async function readFirmStatus(): Promise<FirmStatus | null | 'unreachable
   } catch { return 'unreachable'; }
 }
 
-export async function listFirmSocieties(): Promise<FirmSociety[] | 'unreachable'> {
-  try {
-    const { data, error } = await (await getSupabase()).rpc('firm_my_societies');
-    return error ? 'unreachable' : ((data ?? []) as FirmSociety[]);
-  } catch { return 'unreachable'; }
-}
-
 /** New token for this session, so the hook reads its 2FA / open society again. */
 async function renewToken(): Promise<string | null> {
   const { data, error } = await (await getSupabase()).auth.refreshSession();
   return error ? null : data.session?.access_token ?? null;
 }
 
-export type CodeResult = 'ok' | 'bad-code' | 'unreachable';
+export type CodeResult = 'ok' | 'bad-code' | 'sign-in-again' | 'unreachable';
 async function codeCall(fn: 'firm_mfa_enroll' | 'firm_mfa_verify' | 'firm_mfa_verify_recovery', args: Record<string, string>): Promise<CodeResult> {
   try {
     const { data, error } = await (await getSupabase()).rpc(fn, args);
-    if (error) return 'unreachable';
+    if (error) return error.message.includes('firm_sign_in_again') ? 'sign-in-again' : 'unreachable';   // 214: after a 2FA reset
     if (data !== true) return 'bad-code';
     const token = await renewToken();
     return token && !isMfaPending(token) ? 'ok' : 'unreachable';

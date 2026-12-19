@@ -28,6 +28,7 @@ export const HELP_CATEGORY_EN: Record<string, string> = {
   'GST व TDS': 'GST & TDS',
   'इन्वेंटरी': 'Inventory',
   'वर्ष-अंत': 'Year-end',
+  'CA और accountant firm': 'CA & accountant firms',
 };
 
 export function helpCategoryLabel(category: string, lang: 'hi' | 'en'): string {
