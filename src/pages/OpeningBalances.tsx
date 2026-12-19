@@ -29,6 +29,9 @@ const fmt = (n: number) => n.toLocaleString('hi-IN', { minimumFractionDigits: 2,
 export default function OpeningBalances() {
   const { accounts, vouchers, society, updateAccount } = useData();
   const { user } = useAuth();
+  // 212: a firm setting up a new society fills the openings until the office-bearer joins (30 days at most). The
+  // database checks it again on every save.
+  const canEdit = user?.role === 'admin' || user?.firm?.setup === true;
   const { language } = useLanguage();
   const { toast } = useToast();
   const hi = language === 'hi';
@@ -221,7 +224,7 @@ export default function OpeningBalances() {
           {!fyLocked && allowedQuickKinds(user?.role, ['general', 'customer', 'supplier', 'bank']).length > 0 && (
             <Button variant="outline" size="sm" className="gap-1" onClick={() => setCreateOpen(true)}>{hi ? '+ नया खाता' : '+ New account'}</Button>
           )}
-          {user?.role === 'admin' && !fyLocked && (
+          {canEdit && !fyLocked && (
             <>
               {auditedOpenings.length > 0 && !continuousLedger && (
                 <Button variant="outline" onClick={handleCarryFromAudited} title={hi ? 'लेखा-परीक्षित समापन शेष से' : 'From audited closing'}>
@@ -406,7 +409,7 @@ export default function OpeningBalances() {
                           (entry?.amount || 0) > 0 ? (
                             <span className="inline-flex items-center gap-2 justify-end">
                               <span className="font-mono text-sm text-destructive">₹{fmt(entry.amount)}</span>
-                              {user?.role === 'admin' && !fyLocked && (
+                              {canEdit && !fyLocked && (
                                 <Button variant="outline" size="sm" className="h-6 px-2 text-xs text-destructive border-destructive/40"
                                   title={hi ? 'समूह पर opening नहीं होती (Tally की तरह) — इसे लेजर खाते पर डालें' : "A group can't hold an opening (like Tally) — move it to a ledger account"}
                                   onClick={() => setBalances(p => { const n = { ...p }; delete n[acct.id]; return n; })}>
@@ -417,7 +420,7 @@ export default function OpeningBalances() {
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )
-                        ) : user?.role === 'admin' && !fyLocked ? (
+                        ) : canEdit && !fyLocked ? (
                           <Input
                             type="number" min="0" step="0.01" className="w-36 text-right h-7 text-sm"
                             value={amt} placeholder="0.00"
@@ -437,7 +440,7 @@ export default function OpeningBalances() {
                       <TableCell className="text-center">
                         {acct.isGroup ? (
                           <span className="text-xs text-muted-foreground">—</span>
-                        ) : user?.role === 'admin' && !fyLocked ? (
+                        ) : canEdit && !fyLocked ? (
                           <Select
                             value={type}
                             onValueChange={v => setBalances(p => ({

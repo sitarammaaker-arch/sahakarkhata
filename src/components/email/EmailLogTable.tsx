@@ -20,6 +20,7 @@ export interface EmailLogRow {
 export const TEMPLATE_EN: Record<string, string> = {
   email_verify: 'Email verify',
   user_invite: 'New user (welcome)',
+  firm_society_invite: 'Invitation from a firm',
   role_changed: 'Role changed',
   fy_unlock_requested: 'FY unlock request',
   fy_unlocked: 'FY unlocked',
@@ -30,6 +31,7 @@ export const TEMPLATE_EN: Record<string, string> = {
 export const TEMPLATE_HI: Record<string, string> = {
   email_verify: 'ईमेल verify',
   user_invite: 'नया यूज़र (स्वागत)',
+  firm_society_invite: 'Firm की ओर से न्योता',
   role_changed: 'भूमिका बदली',
   fy_unlock_requested: 'FY अनलॉक अनुरोध',
   fy_unlocked: 'FY अनलॉक हुआ',

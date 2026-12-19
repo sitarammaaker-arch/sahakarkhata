@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 211 · Firm Workspace phase 1 — static + pure checks that run in CI without a database.
-// The security proof itself needs one: scripts/db-harness/tests/h-211-firm-workspace.mjs.
+// 211, 212 · Firm Workspace phases 1 and 2 — static + pure checks that run in CI without a database.
+// The security proof itself needs one: scripts/db-harness/tests/h-211-firm-workspace.mjs and h-212-firm-links.mjs.
 // Run: node scripts/test-firm-workspace.mjs
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -69,7 +69,8 @@ for (const f of ['pay-post', 'pay-pay', 'pay-run', 'pay-rollback', 'pay-transiti
 // ── migration 211 ──
 const dir = resolve(ROOT, 'supabase/migrations');
 const up = read('supabase/migrations/211_firm_workspace.sql'), down = read('supabase/migrations/211_firm_workspace_down.sql');
-const sqlCodes = [...new Set([...up.matchAll(/raise exception '(firm_(?:other|token|access_ended|delete|opening)\w*)'/g)].map((m) => m[1]))].sort();
+const up2 = read('supabase/migrations/212_firm_links_and_invites.sql'), down2 = read('supabase/migrations/212_firm_links_and_invites_down.sql');
+const sqlCodes = [...new Set([...(up + up2).matchAll(/raise exception '(firm_(?:other|token|access_ended|delete|opening|view_only)\w*)'/g)].map((m) => m[1]))].sort();
 ok('the messages cover exactly the codes the gate and guards raise', sqlCodes.join() === [...M.FIRM_BLOCK_CODES, ...M.FIRM_REFUSAL_CODES].sort().join(), sqlCodes.join());
 for (const c of sqlCodes) { const m = M.firmMessage(c); ok(`${c}: Hindi text, safe inside JSON`, /[ऀ-ॿ]/.test(m.title + m.description) && !/["\\]/.test(m.description)); }
 const fn = (sql, name) => new RegExp(`function public\\.${name}\\s*\\(.*?as (\\$\\w*\\$)(.*?)\\1`, 's').exec(sql)?.[2] ?? '';
@@ -82,6 +83,31 @@ const made = [...up.matchAll(/create or replace function public\.(\w+)/g)].map((
 const replaced = ['get_current_society_id', 'current_user_society_ids', 'custom_access_token_hook', 'sync_account_opening_event', 'audit_log_stamp_actor'];
 ok('down restores every replaced function and drops every new one', made.every((f) => (replaced.includes(f) ? new RegExp(`create or replace function public\\.${f}\\b`) : new RegExp(`drop function if exists public\\.${f}\\(`)).test(down)), made.filter((f) => !down.includes(f)).join());
 ok('down leaves no firm code behind in them', replaced.every((f) => !/firm/.test(fn(down, f))));
+
+// ── migration 212 ──
+const sqlOnly = (s) => s.replace(/--.*$/gm, '');
+const LINKS = read('src/lib/firm/links.ts');
+const words = [...new Set([...sqlOnly(up2).matchAll(/'error', '(\w+)'|o_error := '(\w+)'/g)].map((m) => m[1] ?? m[2]))].filter((w) => w !== 'bad_request' && w !== 'bad_kind').sort();
+ok(`every refusal of 212 has its own sentence (${words.length})`, words.length > 12 && words.every((w) => LINKS.includes(`case '${w}'`)), words.filter((w) => !LINKS.includes(`case '${w}'`)).join());
+const made2 = [...up2.matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1]);
+const replaced2 = ['_firm_session_society', '_firm_refuse_opening', 'sync_account_opening_event', 'firm_open_society', 'firm_my_status', 'claim_outbox'];
+ok('212 down restores every replaced function and drops every new one', made2.every((f) => (replaced2.includes(f) ? new RegExp(`create or replace function public\\.${f}\\b`) : new RegExp(`drop function if exists public\\.${f}\\(`)).test(down2)), made2.filter((f) => !down2.includes(f)).join());
+ok('212 down gives back exactly 211 and 143', replaced2.every((f) => fn(down2, f) === fn(f === 'claim_outbox' ? read('supabase/migrations/143_notification_triggers.sql') : up, f)));
+ok('212 down ends a link no society approved', /set status = 'ended'.*?where status = 'active' and setup_until is not null/s.test(down2));
+for (const f of ['society_firm_lookup', 'society_firm_link', 'society_firm_remove']) ok(`${f}: the caller must be the Admin, before anything else`, /^\s*declare [^\n]*\nbegin\n\s*select \* into me from public\._firm_society_admin\(\);/.test(fn(up2, f)));
+ok('no society id is taken from a society Admin', !/society_firm_\w+\([^)]*p_society/.test(up2));
+for (const f of ['firm_create_society', 'firm_invite_resend', 'firm_my_desk']) ok(`${f}: the firm owner only`, /public\._firm_owner\(\)/.test(fn(up2, f)));
+ok('the role rule knows no admin', !/'admin'/.test(fn(up2, '_firm_link_role')) && /'viewer'/.test(fn(up2, '_firm_link_role')));
+ok('only the mail carries the token', (up2.match(/v_token/g) ?? []).length === 3 && !/v_token/.test(fn(up2, 'firm_create_society') + fn(up2, 'firm_invite_resend')));
+ok('the window is set by the server', /v_until timestamptz := now\(\) \+ interval '30 days'/.test(up2) && (sqlOnly(up2).match(/setup_until\s*=(?!\s*null)/g) ?? []).length === 0);
+
+// ── a firm is not offered a delete ──
+const css = read('src/index.css');
+ok('trash buttons are hidden from a firm, unsaved form lines are not', /\[data-firm\] button:has\(\.lucide-trash2[^{]*:not\(\[data-unsaved-row\]\)/.test(css) && /\[data-firm\] button\[data-delete\]/.test(css) && /toggleAttribute\('data-firm', isFirm\)/.test(read('src/components/firm/FirmGuard.tsx')));
+const { Trash2 } = await import('lucide-react'); const { renderToStaticMarkup } = await import('react-dom/server'); const { createElement } = await import('react');
+ok('the icon still carries the class the rule looks for', /lucide-trash-?2/.test(renderToStaticMarkup(createElement(Trash2))));
+const formFiles = ['pages/PurchaseManagement.tsx', 'pages/SaleManagement.tsx', 'pages/consumer/PurchaseOrders.tsx', 'pages/consumer/RetailCounter.tsx', 'pages/marketing/AgencyOps.tsx', 'pages/Members.tsx'];
+ok('lines of an unsaved sale, purchase, order, cart, bill and nominee list can be removed', formFiles.every((f) => read('src/' + f).includes('data-unsaved-row')));
 
 // A later migration may not quietly undo the two things that keep firms out.
 for (const f of readdirSync(dir).filter((x) => /^\d{3}_/.test(x) && Number(x.slice(0, 3)) > 211 && !x.includes('_down')).sort()) {

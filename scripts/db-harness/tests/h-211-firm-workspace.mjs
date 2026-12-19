@@ -4,7 +4,7 @@
 // table with society_id gets one row per society, so "0 rows" is never an empty table. Tokens are made by the real
 // custom_access_token_hook; requests carry the tab's x-society-id header as PostgREST passes it. Rolled back at the end.
 //
-//   node scripts/db-harness/from-snapshot.mjs up [--defs …] && node scripts/db-harness/harness.mjs apply supabase/migrations/211_firm_workspace.sql
+//   node scripts/db-harness/from-snapshot.mjs up [--defs …] && node scripts/db-harness/harness.mjs apply supabase/migrations/211_firm_workspace.sql supabase/migrations/212_firm_links_and_invites.sql
 //   node scripts/db-harness/tests/h-211-firm-workspace.mjs
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { register } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inRollback } from '../lib.mjs';
+import { seedTenantTables } from '../tenant-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../../..');
@@ -57,38 +58,7 @@ await inRollback(async (tx) => {
   const addUser = async (n, sid, role, active = true) => q(`insert into public.society_users (id, name, email, password, role, society_id, is_active) values ($1, $2, $3, '', $4, $5, $6)`, [randomUUID(), n, mail(n), role, sid, active]);
   await addUser('admin', A, 'admin'); await addUser('acc', A, 'accountant'); await addUser('view', A, 'viewer'); await addUser('aud', A, 'auditor');
   await addUser('sec', A, 'secretary'); await addUser('off', A, 'accountant', false); await addUser('badmin', B, 'admin'); await addUser('cadmin', C, 'admin');
-  // every tenant table: one synthetic row per society (FKs and triggers off, CHECKs on)
-  const tables = (await q(`select c.relname t from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not like 'firm%'
-      and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'society_id' and not a.attisdropped) order by 1`)).map((r) => r.t);
-  await q('set local session_replication_role = replica');
-  const unseeded = [];
-  for (const t of tables) {
-    if (['society_users', 'society_settings'].includes(t)) continue;
-    const cols = await q(`select a.attname n, format_type(a.atttypid, null) ty, a.attnotnull nn, a.atthasdef d, a.attidentity <> '' ide from pg_attribute a where a.attrelid = ('public.' || quote_ident($1))::regclass and a.attnum > 0 and not a.attisdropped`, [t]);
-    const checks = (await q(`select pg_get_constraintdef(oid) d from pg_constraint where conrelid = ('public.' || quote_ident($1))::regclass and contype = 'c'`, [t])).map((r) => r.d).join('\n');
-    for (const s of [A, B, C]) {
-      const row = {};
-      for (const c of cols) {
-        if (c.n === 'society_id') { row[c.n] = s; continue; }
-        if (c.ide || (c.n === 'id' && c.d && /int/.test(c.ty)) || (!c.nn) || (c.d && c.n !== 'id')) continue;
-        const en = new RegExp(`\\(*"?${c.n}"? = ANY \\(ARRAY\\['([^']+)'`).exec(checks) ?? new RegExp(`\\(*"?${c.n}"? = '([^']+)'`).exec(checks);
-        row[c.n] = en ? en[1] : /uuid/.test(c.ty) ? randomUUID() : /json/.test(c.ty) ? {} : /\[\]/.test(c.ty) ? [] : /bool/.test(c.ty) ? false
-          : /int|numeric|double|real/.test(c.ty) ? 1 : /timestamp|date/.test(c.ty) ? '2026-06-10' : c.n === 'role' ? 'bank.main' : `h${randomUUID().slice(0, 12)}`;
-      }
-      if (t === 'financial_years') Object.assign(row, { fy_label: '2026-27', start_date: '2026-04-01', end_date: '2027-03-31', status: 'open' });
-      if (t === 'vouchers') Object.assign(row, { date: '2026-06-10', type: 'journal' });
-      if (t === 'notification_outbox') Object.assign(row, { recipient: `${randomUUID()}@harness.test`, template_key: 'weekly_digest' });
-      if (t === 'partner_commissions') row.status = 'no_rule';
-      const r = await tx.attempt(`insert into public."${t}" (${Object.keys(row).map((k) => `"${k}"`).join(', ')}) select ${Object.keys(row).map((k) => `x."${k}"`).join(', ')} from jsonb_populate_record(null::public."${t}", $1::jsonb) x`, [JSON.stringify(row)]);
-      if (!r.ok && !/duplicate key/.test(r.error.message)) unseeded.push(`${t}: ${r.error.message}`);
-    }
-  }
-  for (const s of [A, B, C]) {
-    for (const [id, name, type] of [['3301', 'Cash', 'asset'], ['4407', 'Income', 'income'], ['4101', 'Sales', 'income'], ['5101', 'Purchases', 'expense']])
-      await q(`insert into public.accounts (id, society_id, name, type) select $1, $2, $3, $4 where not exists (select 1 from public.accounts where id = $1 and society_id::text = $2::text)`, [id, s, name, type]);
-    await q(`insert into public.stock_items (id, society_id, name, unit, "currentStock") values ($1, $2, 'Item', 'kg', 10)`, [`it-${s}`, s]).catch((e) => unseeded.push(`stock_items: ${e.message}`));
-  }
-  await q('set local session_replication_role = origin');
+  const { tables, unseeded } = await seedTenantTables(tx, [A, B, C]);
   ok(`every tenant table has rows for all three societies (${tables.length} tables)`, unseeded.length === 0, '\n      ' + [...new Set(unseeded)].slice(0, 12).join('\n      '));
 
   // ── logins, as the browser gets them ──────────────────────────────────────────────────────────────────────────────
@@ -399,8 +369,9 @@ await inRollback(async (tx) => {
   ok('firm tables broken: a society login still gets its token', hb.user_role === 'admin' && hb.mfa_pending === false, JSON.stringify(hb));
   ok('firm tables broken: a firm login gets no role and no society', !hf.user_role && !hf.firm_society_id, JSON.stringify(hf));
   await tx.query('rollback to savepoint broken');
-  const down = readFileSync(resolve(ROOT, 'supabase/migrations/211_firm_workspace_down.sql'), 'utf8').replace(/^\s*(begin|commit);\s*$/gm, '');
-  await owner(); await tx.query(down);
+  // 212 builds on 211: undone first, applied again after it.
+  const sql = (f) => readFileSync(resolve(ROOT, 'supabase/migrations', f), 'utf8').replace(/^\s*(begin|commit);\s*$/gm, '');
+  await owner(); await tx.query(sql('212_firm_links_and_invites_down.sql')); await tx.query(sql('211_firm_workspace_down.sql'));
   const prev = await capture();
   const keys = Object.keys(after), diff = keys.filter((k) => JSON.stringify(after[k]) !== JSON.stringify(prev[k]));
   ok(`${keys.length} results for 8 logins (tokens, helpers, read/update/delete on every table) are identical`, diff.length === 0, '\n      ' + diff.slice(0, 15).map((k) => `${k}: before ${JSON.stringify(prev[k])} after ${JSON.stringify(after[k])}`).join('\n      '));
@@ -417,7 +388,7 @@ await inRollback(async (tx) => {
     return { read: await run('select count(amount) from public.vouchers'), page: await run(`select * from public.vouchers order by id limit 1000`), write: await run(`update public.members set name = name where id like 'big-12%' and length(id) = 8`), login: (await owner(), await run(`select public.custom_access_token_hook('{"claims":{"email":"${mail('acc')}","session_id":"x"}}'::jsonb) from generate_series(1, 200)`)) };
   };
   await time(); const t1 = await time();
-  await owner(); await tx.query(readFileSync(resolve(ROOT, 'supabase/migrations/211_firm_workspace.sql'), 'utf8').replace(/^\s*(begin|commit);\s*$/gm, ''));
+  await owner(); await tx.query(sql('211_firm_workspace.sql')); await tx.query(sql('212_firm_links_and_invites.sql'));
   await time(); const t2 = await time();
   for (const k of Object.keys(t1)) ok(`${k}: ${t1[k].toFixed(1)} ms before, ${t2[k].toFixed(1)} ms after`, t2[k] <= t1[k] * 1.5 + 3);
 });

@@ -769,6 +769,7 @@ const PurchaseManagement: React.FC = () => {
                           variant="ghost"
                           size="icon"
                           className="text-red-500 hover:text-red-700"
+                          data-unsaved-row
                           onClick={() => removeItemRow(index)}
                           disabled={items.length === 1}
                         >

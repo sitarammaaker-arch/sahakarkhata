@@ -408,7 +408,7 @@ const MemberForm: React.FC<MemberFormProps> = ({ form, setForm, language, t, onS
             <Input className="h-8" type="number" min="0" max="100" value={n.sharePercent || ''} onChange={e => updateNominee(i, { sharePercent: Number(e.target.value) || 0 })} />
           </div>
           <div className="col-span-1">
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeNominee(i)} title={hi ? 'यह नामांकित हटाएँ' : 'Remove this nominee'} aria-label={hi ? 'यह नामांकित हटाएँ' : 'Remove this nominee'}>
+            <Button data-unsaved-row type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeNominee(i)} title={hi ? 'यह नामांकित हटाएँ' : 'Remove this nominee'} aria-label={hi ? 'यह नामांकित हटाएँ' : 'Remove this nominee'}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>

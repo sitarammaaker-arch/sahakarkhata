@@ -39,6 +39,7 @@ export function CapabilityGuard({ children }: { children: React.ReactNode }) {
     capabilities: navigationService.resolveCapabilities(societyType, societyCapabilities, society.state, declaredActivities(societyActivities), society.activitiesCutoverEnabled),
     hasRole: hasPermission,
     userRole: user?.role, // ECR-06 S2: mapped 17-role names use ROLE_MODULE_ACCESS
+    firmSetup: user?.firm?.setup === true,
     superAdminShowAll: isSuperAdmin, // matches useNavigation — super-admin bypasses gates
   };
   const blocked = !!module && !isModuleVisible(module, ctx);

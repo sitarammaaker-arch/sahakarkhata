@@ -3,11 +3,13 @@
  *  - another society opened in another tab / access ended → the whole screen is covered: what is behind it is not the
  *    society the server would write to, so nothing may be read or typed there.
  *  - a delete or an opening balance → a toast; the page keeps working.
+ * It also marks the page with data-firm, which hides the delete buttons (index.css). The server refuses them either way.
  */
-import React, { useEffect, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getFirmBlock, setFirmRefusalHandler, subscribeFirmBlock } from '@/lib/firm/session';
 import { firmClosedText, firmMessage } from '@/lib/firm/messages';
@@ -15,6 +17,11 @@ import { firmClosedText, firmMessage } from '@/lib/firm/messages';
 export const FirmGuard: React.FC = () => {
   const block = useSyncExternalStore(subscribeFirmBlock, getFirmBlock, getFirmBlock);
   const hi = useLanguage().language === 'hi';
+  const isFirm = !!useAuth().user?.firm;
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-firm', isFirm);
+    return () => document.documentElement.removeAttribute('data-firm');
+  }, [isFirm]);
   useEffect(() => {
     setFirmRefusalHandler((code) => toast({ ...firmMessage(code), variant: 'destructive', duration: 10000 }));
     return () => setFirmRefusalHandler(null);

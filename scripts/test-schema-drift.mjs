@@ -53,6 +53,10 @@ const KNOWN_EXCLUSIONS = Object.freeze({
   firm_staff_access: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
   firm_active_society: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
   firm_access_switch: 'access control between an outside firm and societies (211), not a society\'s records; restoring an old copy would give an ended firm its access back',
+  firm_consent_texts: 'the wording of the consent (212), the same for every society; not a society\'s records',
+  firm_consents: 'who allowed or removed a firm, when and in which words (212): evidence. A restore must not be able to rewrite it',
+  firm_society_invites: 'hashes of invitation links (212); an old copy must not make a used link work again',
+  firm_code_tries: 'wrong firm codes typed in the last day (212); a counter, not records',
 });
 
 let fail = 0;
