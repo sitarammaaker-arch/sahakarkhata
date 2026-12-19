@@ -369,5 +369,14 @@ const completes = (c) => c.calls.filter((x) => x.name === 'complete_outbox').map
   ok(read('src/components/layout/Header.tsx').includes('<EmailVerifyDialog'), 'dialog is reachable from the user menu');
 }
 
+// ── 215: mails a person waits for leave at once ─────────────────────────────
+{
+  const up215 = readFileSync(new URL('../supabase/migrations/215_outbox_nudge.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '');
+  const keys = /template_key in \(([^)]+)\)/.exec(up215)[1].match(/\w+/g);
+  ok(keys.length === 4 && keys.every((k) => k in TEMPLATES) && !keys.includes('weekly_digest'), '215 starts the job only for mails with a known template, never the digest');
+  ok(!/http|x-outbox-secret|functions\.supabase/i.test(up215), '215 holds no address and no secret');
+  ok(!/sqlerrm/i.test(up215) && /exception when others then/.test(up215), '215: a failure is swallowed, and its text (it could quote the secret) is not logged');
+}
+
 console.log(`email-outbox: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

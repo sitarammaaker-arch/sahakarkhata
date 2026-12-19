@@ -33,7 +33,7 @@ Run every command from the repo root (`D:\Website\sahakarlekha`).
    ```sql
    select cron.schedule(
      'outbox-send-worker',
-     '* * * * *',
+     '*/5 * * * *',
      $$
      select net.http_post(
        url     := 'https://<project-ref>.functions.supabase.co/send-worker',
@@ -43,6 +43,10 @@ Run every command from the repo root (`D:\Website\sahakarlekha`).
      $$
    );
    ```
+
+   Production runs every 5 minutes. Migration 215 runs this same job at once when a mail somebody waits for is queued
+   (`email_verify`, `user_invite`, `firm_society_invite`, `firm_staff_invite`). It reads the command stored here, so a new
+   secret goes in one place only, and an inactive job is not started.
 
 6. **Migration 144** (SQL Editor, new query) — `144_email_events_and_log.sql` → **Run**, then its VERIFY
    (expect `2 | 5 | 1`).
@@ -66,7 +70,7 @@ Run every command from the repo root (`D:\Website\sahakarlekha`).
 
 ## Check it works
 
-In the app: user menu → **ईमेल सत्यापन** → **लिंक भेजें**. Within a minute:
+In the app: user menu → **ईमेल सत्यापन** → **लिंक भेजें**. Within a minute or two:
 
 ```sql
 select template_key, recipient, status, attempts, last_error, sent_at

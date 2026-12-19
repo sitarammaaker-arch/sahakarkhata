@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { confirmAction } from '@/lib/confirmAction';
 import { fmtDate } from '@/lib/dateUtils';
-import { cancelStaffInvite, inviteStaff, linkErrorText, listStaff, resetStaff2fa, setStaffAccess, setStaffActive, type Answer, type StaffData, type StaffUser } from '@/lib/firm/links';
+import { cancelStaffInvite, inviteStaff, linkErrorText, listStaff, mailSoonText, resetStaff2fa, setStaffAccess, setStaffActive, type Answer, type StaffData, type StaffUser } from '@/lib/firm/links';
 import type { SocietySummary } from '@/lib/firm/overview';
 
 export const FirmStaff: React.FC<{ societies: SocietySummary[] }> = ({ societies }) => {
@@ -43,7 +43,7 @@ export const FirmStaff: React.FC<{ societies: SocietySummary[] }> = ({ societies
     setBusy(false);
     return r.ok;
   };
-  const sent = (to: string) => L(`न्योता ${to} पर भेजा जा रहा है।`, `The invitation is being sent to ${to}.`);
+  const sent = (to: string) => `${L(`न्योता ${to} पर भेजा जा रहा है।`, `The invitation is being sent to ${to}.`)} ${mailSoonText()}`;
 
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
