@@ -17,10 +17,10 @@ export const BLOG_EN_B3G6: Record<string, BlogPostEn> = {
   },
   'how-cooperative-society-audit-works': {
     metaTitle: 'How a Cooperative Society\'s Audit Works — Full Process | SahakarLekha',
-    metaDescription: 'How the annual audit of a cooperative society works — RCS-appointed auditor, checking the books, objections, audit report, classification and rectification.',
+    metaDescription: 'How the annual audit of a cooperative society works — who chooses the auditor, checking the books, objections, audit report, classification and rectification.',
     title: 'How a cooperative society\'s audit works',
     shortTitle: 'How an audit works',
-    excerpt: 'An RCS-appointed auditor checks the books → objection → report → classification → rectification.',
+    excerpt: 'An auditor from the panel or the department checks the books → objection → report → classification → rectification.',
   },
   'cooperative-audit-classification': {
     metaTitle: 'Audit Classification (A/B/C/D): Cooperative Society Grading | SahakarLekha',

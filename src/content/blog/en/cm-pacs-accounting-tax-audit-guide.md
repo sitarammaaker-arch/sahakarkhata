@@ -20,7 +20,7 @@ Under **Rule 78** of the Haryana Cooperative Societies Rules 1989, every coopera
 
 ## Who does the audit
 
-Under **Rule 77**, the society's accounts are audited in the manner fixed by the Registrar — a CM-PACS cannot appoint an auditor of its own choice; this is decided within the scope of the Cooperation Department. Under **Section 25(3)(b)**, discussion of the audit report and the annual report in the annual general meeting (AGM) of every society is mandatory — that is, the audit is not just a paper formality but accountability placed before the members. Under **Rule 80**, every society also has to pay the government a fee for its audit every year — this fee is not fixed directly in the Act but by the Registrar's scale, details of which should be taken from the ARCS office.
+Under **Rule 77**, the society's accounts are audited in the manner fixed by the Registrar — after the 2013 amendment the society's **general body** appoints the auditor or auditing firm from the government panel (Sections 25(3)(ha) and 95). An auditor from outside the panel cannot be appointed. Under **Section 25(3)(b)**, discussion of the audit report and the annual report in the annual general meeting (AGM) of every society is mandatory — that is, the audit is not just a paper formality but accountability placed before the members. Under **Rule 80**, every society also has to pay the government a fee for its audit every year — this fee is not fixed directly in the Act but by the Registrar's scale, details of which should be taken from the ARCS office.
 
 > 💡 Since a CM-PACS can run many activities at the same time, such as fertiliser-seed, dairy, LPG dealership and fair price shop, **recording the income and expenses of each activity separately** is needed not only to pass the audit but also for a correct tax deduction claim — as will become clear in Section 80P below. The part of the year's profit that goes to the reserve fund should also be clearly visible (see: [Profit distribution and reserve fund](/blog/profit-distribution-and-reserves)).
 
@@ -78,7 +78,7 @@ A cooperative audit usually looks at — whether the accounts are in the format 
 
 ## Frequently asked questions
 
-**Can a CM-PACS choose its own auditor?** — No, the Registrar fixes the manner of audit (Rule 77).
+**Can a CM-PACS choose its own auditor?** — From the government panel, yes; the general body appoints them (Section 25(3)(ha)). Not from outside the panel. The Registrar fixes the manner of audit (Rule 77).
 **By when must the Balance Sheet be prepared?** — Within 3 months of the end of the cooperative year (Rule 79).
 **Does a CM-PACS get the 80P deduction on its whole income?** — No; 100% on member-related activities, but only up to ₹50,000 on general business (LPG, taxi etc.).
 **Does the banking exception of 80P(4) apply to a CM-PACS?** — Generally no, unless it is really providing deposit/banking services.
@@ -100,7 +100,7 @@ The accounts and tax of a CM-PACS seem complex because it runs many businesses a
 
 **Related terms:** [Section 80P](/glossary/section-80p) · [Rules 77-80](/glossary/haryana-coop-rules) · [Cooperative audit](/glossary/cooperative-audit) · [Activity-wise accounting](/glossary/activity-wise-accounting) · [Reserve fund](/glossary/reserve-fund)
 
-> 📘 Sources: Haryana Cooperative Rules 1989 (Rules 77/78/79/80), Section 25(3)(b) of the Act, and Section 80P of the Income Tax Act 1961. Rates/limits/fees change over time — confirm with the ARCS/CA. This is not tax/legal advice. Evidence Level B.
+> 📘 Sources: Haryana Cooperative Rules 1989 (Rules 77/78/79/80), Sections 25(3) and 95 of the Act ([2013 amendment, Gazette](https://coop.haryana.gov.in/sites/default/files/2025-12/Notification%20dated%2010%20%2C%20May%202013%20in%20Haryana%20Co-operative%20Societies%20Act%2C%201984.pdf)), and Section 80P of the Income Tax Act 1961. Rates/limits/fees change over time — confirm with the ARCS/CA. This is not tax/legal advice. Evidence Level B.
 
 **Related reading:** [What is a CM-PACS](/blog/cm-pacs-kya-hai) · [CM-PACS registration: process, documents and cost](/blog/cm-pacs-registration-process-haryana) · [Profit distribution and reserve fund](/blog/profit-distribution-and-reserves)
 
