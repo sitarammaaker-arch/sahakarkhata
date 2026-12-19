@@ -8,7 +8,7 @@
  */
 export const PUBLIC_SEGMENTS: ReadonlySet<string> = new Set([
   '',                       // landing page
-  'login', 'firm', 'society-invite', 'register', 'reset-password', 'verify-email', 'email-unsubscribe',
+  'login', 'firm', 'society-invite', 'firm-invite', 'register', 'reset-password', 'verify-email', 'email-unsubscribe',
   'about', 'contact', 'faq', 'pricing', 'privacy', 'terms', 'editorial-policy', 'partner',
   'blog', 'author', 'guide', 'glossary', 'help', 'cookbook', 'tools', 'downloads',
   'software', 'cooperative-software',

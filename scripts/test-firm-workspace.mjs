@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 211, 212 · Firm Workspace phases 1 and 2 — static + pure checks that run in CI without a database.
-// The security proof itself needs one: scripts/db-harness/tests/h-211-firm-workspace.mjs and h-212-firm-links.mjs.
+// 211, 212, 214 · Firm Workspace phases 1 to 3 — static + pure checks that run in CI without a database.
+// The security proof itself needs one: scripts/db-harness/tests/h-211-firm-workspace.mjs, h-212-firm-links.mjs and h-214-firm-staff.mjs.
 // Run: node scripts/test-firm-workspace.mjs
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -100,6 +100,23 @@ for (const f of ['firm_create_society', 'firm_invite_resend', 'firm_my_desk']) o
 ok('the role rule knows no admin', !/'admin'/.test(fn(up2, '_firm_link_role')) && /'viewer'/.test(fn(up2, '_firm_link_role')));
 ok('only the mail carries the token', (up2.match(/v_token/g) ?? []).length === 3 && !/v_token/.test(fn(up2, 'firm_create_society') + fn(up2, 'firm_invite_resend')));
 ok('the window is set by the server', /v_until timestamptz := now\(\) \+ interval '30 days'/.test(up2) && (sqlOnly(up2).match(/setup_until\s*=(?!\s*null)/g) ?? []).length === 0);
+
+// ── migration 214: the summary and the staff ──
+const up4 = read('supabase/migrations/214_firm_staff_and_overview.sql'), down4 = read('supabase/migrations/214_firm_staff_and_overview_down.sql');
+const words4 = [...new Set([...sqlOnly(up4).matchAll(/'error', '(\w+)'/g)].map((m) => m[1]))];
+ok(`every refusal of 214 has its own sentence (${words4.length})`, words4.length >= 8 && words4.every((w) => LINKS.includes(`case '${w}'`)), words4.filter((w) => !LINKS.includes(`case '${w}'`)).join());
+const made4 = [...up4.matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1]);
+ok('214 down restores the two replaced functions and drops every new one', made4.length > 15 && made4.every((f) => (['claim_outbox', 'firm_mfa_enroll'].includes(f) ? new RegExp(`create or replace function public\\.${f}\\b`) : new RegExp(`drop function if exists public\\.${f}\\(`)).test(down4)), made4.filter((f) => !down4.includes(f)).join());
+ok('214 down gives back exactly 212 and 211', fn(down4, 'claim_outbox') === fn(up2, 'claim_outbox') && fn(down4, 'firm_mfa_enroll') === fn(up, 'firm_mfa_enroll'));
+for (const f of ['firm_staff_list', 'firm_staff_invite', 'firm_staff_invite_cancel', 'firm_staff_set_active', 'firm_staff_set_access', 'firm_staff_reset_2fa']) ok(`${f}: the firm owner only`, /public\._firm_owner\(\)/.test(fn(up4, f)));
+for (const f of ['firm_staff_set_active', 'firm_staff_set_access', 'firm_staff_reset_2fa']) ok(`${f}: only staff of that owner's firm`, /public\._firm_staff_of\(u, p_user_id\)/.test(fn(up4, f)));
+ok('… never an owner', /x\.role = 'staff'/.test(fn(up4, '_firm_staff_of')) && !/role = 'owner'|'owner'\)/.test(up4.replace(/u\.role = 'owner'/g, '')));
+ok('the summary reads no amount and no narration', !/amount|narration|debitAccount|creditAccount|voucherNo/i.test(sqlOnly(fn(up4, 'firm_society_overview'))));
+ok('the login screen tells a reset user to sign in again', /firm_sign_in_again/.test(up4) && /firm_sign_in_again/.test(read('src/lib/firm/api.ts')));
+ok('/firm draws its own confirm dialog (it is outside AppDataShell)', /confirmAction\(/.test(read('src/components/firm/FirmStaff.tsx')) && /<ConfirmHost \/>/.test(read('src/pages/FirmHome.tsx')));
+const { planLine } = await imp('src/lib/firm/overview.ts'); const at = Date.parse('2026-12-19T00:00:00Z');
+ok('plan line: none / trial running / just over / ended / no end', planLine(null, null, null) === null && planLine('trial', 'trialing', '2026-12-30T00:00:00Z', at).text.includes('30/12/2026')
+  && planLine('trial', 'trialing', '2026-12-17T00:00:00Z', at).warn && planLine('plus', 'active', '2026-11-01T00:00:00Z', at).warn && !planLine('legacy', 'active', null, at).warn);
 
 // ── a firm is not offered a delete ──
 const css = read('src/index.css');

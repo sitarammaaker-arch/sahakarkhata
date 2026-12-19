@@ -4,7 +4,7 @@
 // table with society_id gets one row per society, so "0 rows" is never an empty table. Tokens are made by the real
 // custom_access_token_hook; requests carry the tab's x-society-id header as PostgREST passes it. Rolled back at the end.
 //
-//   node scripts/db-harness/from-snapshot.mjs up [--defs …] && node scripts/db-harness/harness.mjs apply supabase/migrations/211_firm_workspace.sql supabase/migrations/212_firm_links_and_invites.sql
+//   node scripts/db-harness/from-snapshot.mjs up [--defs …] && node scripts/db-harness/harness.mjs apply supabase/migrations/211_firm_workspace.sql supabase/migrations/212_firm_links_and_invites.sql supabase/migrations/214_firm_staff_and_overview.sql
 //   node scripts/db-harness/tests/h-211-firm-workspace.mjs
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -369,9 +369,9 @@ await inRollback(async (tx) => {
   ok('firm tables broken: a society login still gets its token', hb.user_role === 'admin' && hb.mfa_pending === false, JSON.stringify(hb));
   ok('firm tables broken: a firm login gets no role and no society', !hf.user_role && !hf.firm_society_id, JSON.stringify(hf));
   await tx.query('rollback to savepoint broken');
-  // 212 builds on 211: undone first, applied again after it.
+  // 214 and 212 build on 211: undone first, applied again after it.
   const sql = (f) => readFileSync(resolve(ROOT, 'supabase/migrations', f), 'utf8').replace(/^\s*(begin|commit);\s*$/gm, '');
-  await owner(); await tx.query(sql('212_firm_links_and_invites_down.sql')); await tx.query(sql('211_firm_workspace_down.sql'));
+  await owner(); await tx.query(sql('214_firm_staff_and_overview_down.sql')); await tx.query(sql('212_firm_links_and_invites_down.sql')); await tx.query(sql('211_firm_workspace_down.sql'));
   const prev = await capture();
   const keys = Object.keys(after), diff = keys.filter((k) => JSON.stringify(after[k]) !== JSON.stringify(prev[k]));
   ok(`${keys.length} results for 8 logins (tokens, helpers, read/update/delete on every table) are identical`, diff.length === 0, '\n      ' + diff.slice(0, 15).map((k) => `${k}: before ${JSON.stringify(prev[k])} after ${JSON.stringify(after[k])}`).join('\n      '));
@@ -388,7 +388,7 @@ await inRollback(async (tx) => {
     return { read: await run('select count(amount) from public.vouchers'), page: await run(`select * from public.vouchers order by id limit 1000`), write: await run(`update public.members set name = name where id like 'big-12%' and length(id) = 8`), login: (await owner(), await run(`select public.custom_access_token_hook('{"claims":{"email":"${mail('acc')}","session_id":"x"}}'::jsonb) from generate_series(1, 200)`)) };
   };
   await time(); const t1 = await time();
-  await owner(); await tx.query(sql('211_firm_workspace.sql')); await tx.query(sql('212_firm_links_and_invites.sql'));
+  await owner(); await tx.query(sql('211_firm_workspace.sql')); await tx.query(sql('212_firm_links_and_invites.sql')); await tx.query(sql('214_firm_staff_and_overview.sql'));
   await time(); const t2 = await time();
   for (const k of Object.keys(t1)) ok(`${k}: ${t1[k].toFixed(1)} ms before, ${t2[k].toFixed(1)} ms after`, t2[k] <= t1[k] * 1.5 + 3);
 });

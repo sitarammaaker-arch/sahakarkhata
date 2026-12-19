@@ -5,8 +5,9 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { Link } from '@/components/LocalLink';
 import QRCode from 'qrcode';
-import { Building2, LogOut, ShieldCheck } from 'lucide-react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,10 +17,15 @@ import { useNoIndex } from '@/lib/useDocumentMeta';
 import { formatSecret, generateSecret, otpauthUri } from '@/lib/totp';
 import { setAuthSession } from '@/lib/authSession';
 import { clearSocietyStorage } from '@/lib/firm/session';
+import { ConfirmHost } from '@/components/ConfirmHost';
 import { FirmDesk } from '@/components/firm/FirmDesk';
+import { FirmSocieties } from '@/components/firm/FirmSocieties';
+import { FirmStaff } from '@/components/firm/FirmStaff';
+import { linkErrorText, readOverview } from '@/lib/firm/links';
+import type { SocietySummary } from '@/lib/firm/overview';
 import {
-  enrollFirmMfa, listFirmSocieties, newFirmRecoveryCodes, openFirmSociety, readFirmStatus, verifyFirmMfa, verifyFirmRecovery,
-  type CodeResult, type FirmSociety, type FirmStatus,
+  enrollFirmMfa, newFirmRecoveryCodes, openFirmSociety, readFirmStatus, verifyFirmMfa, verifyFirmRecovery,
+  type CodeResult, type FirmStatus,
 } from '@/lib/firm/api';
 
 type View = 'loading' | 'unreachable' | 'stranger' | FirmStatus;
@@ -30,7 +36,8 @@ const FirmHome: React.FC = () => {
   const { language } = useLanguage();
   const L = (hi: string, en: string) => (language === 'hi' ? hi : en);
   const [view, setView] = useState<View>('loading');
-  const [societies, setSocieties] = useState<FirmSociety[] | 'unreachable'>([]);
+  const [societies, setSocieties] = useState<SocietySummary[]>([]);
+  const [listError, setListError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
@@ -44,7 +51,13 @@ const FirmHome: React.FC = () => {
     const s = await readFirmStatus();
     if (s === 'unreachable') { setView('unreachable'); return; }
     if (!s) { setView('stranger'); return; }
-    if (!s.mfaPending) setSocieties(await listFirmSocieties());
+    // A 2FA reset leaves this tab's token "passed" until it is renewed; the user still has to set 2FA up.
+    if (!s.mfaEnabled) s.mfaPending = true;
+    if (s.active && s.accessOn && !s.mfaPending) {
+      const o = await readOverview();
+      setListError(o.ok === false ? linkErrorText(o.error) : '');
+      if (o.ok) setSocieties(o.societies);
+    }
     setView(s);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -66,7 +79,7 @@ const FirmHome: React.FC = () => {
     const first = enrolling;
     const r: CodeResult = first ? await enrollFirmMfa(secret, code) : useRecovery ? await verifyFirmRecovery(code) : await verifyFirmMfa(code);
     if (r === 'ok') { setCode(''); setUseRecovery(false); if (first) setAskRecovery(true); await load(); }
-    else setError(r === 'unreachable' ? unreachable : L('गलत कोड। App में दिख रहा नया कोड डालें। 5 गलत कोशिशों पर 15 मिनट रुकना पड़ता है।', 'Wrong code. Enter the code the app shows now. After 5 wrong tries you must wait 15 minutes.'));
+    else setError(r === 'unreachable' ? unreachable : r === 'sign-in-again' ? L('आपका 2FA दोबारा शुरू किया गया है। ऊपर से logout करें, फिर password से login करके 2FA लगाएँ।', 'Your 2FA was reset. Log out above, sign in again with your password, then set up 2FA.') : L('गलत कोड। App में दिख रहा नया कोड डालें। 5 गलत कोशिशों पर 15 मिनट रुकना पड़ता है।', 'Wrong code. Enter the code the app shows now. After 5 wrong tries you must wait 15 minutes.'));
     setBusy(false);
   };
 
@@ -78,10 +91,10 @@ const FirmHome: React.FC = () => {
     setBusy(false);
   };
 
-  const open = async (s: FirmSociety) => {
+  const open = async (s: SocietySummary) => {
     if (typeof view !== 'object') return;
     setBusy(true); setError('');
-    const r = await openFirmSociety(s.society_id);
+    const r = await openFirmSociety(s.societyId);
     if (r.ok === false) {
       setError(r.reason === 'no-access' ? L('इस समिति में आपकी पहुँच अब नहीं है।', 'You no longer have access to this society.') : unreachable);
       setBusy(false);
@@ -89,7 +102,7 @@ const FirmHome: React.FC = () => {
       return;
     }
     clearSocietyStorage(window.localStorage, window.sessionStorage);
-    setAuthSession({ email: view.email, name: view.name, role: r.role, societyId: s.society_id, firm: { name: view.firmName, setup: r.setup } });
+    setAuthSession({ email: view.email, name: view.name, role: r.role, societyId: s.societyId, firm: { name: view.firmName, setup: r.setup } });
     window.location.assign('/dashboard');   // a full load, on purpose
   };
 
@@ -104,7 +117,8 @@ const FirmHome: React.FC = () => {
 
   return (
     <div className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-8">
-      <div className="w-full max-w-lg space-y-5">
+      <ConfirmHost />{/* this page is outside AppDataShell, which draws the dialogs of the rest of the app */}
+      <div className="w-full max-w-2xl space-y-5">
         <header className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">{typeof view === 'object' ? view.firmName : L('Firm login', 'Firm login')}</h1>
@@ -153,25 +167,32 @@ const FirmHome: React.FC = () => {
         {typeof view === 'object' && view.active && !view.mfaPending && (
           <>
             <section className="space-y-3 rounded-lg border bg-card p-5">
-              <h2 className="font-semibold">{L('किस समिति में काम करना है?', 'Which society do you want to open?')}</h2>
+              <h2 className="font-semibold">{L('मेरी समितियाँ', 'My societies')}</h2>
               {!view.accessOn && <p className="text-sm text-destructive">{L('Firm की पहुँच अभी रोकी गई है। थोड़ी देर बाद देखें या सहकार लेखा support से बात करें।', 'Firm access is paused for now. Please check later or contact SahakarLekha support.')}</p>}
-              {societies === 'unreachable' && <p className="text-sm text-destructive">{unreachable}</p>}
-              {view.accessOn && Array.isArray(societies) && societies.length === 0 && <p className="text-sm text-muted-foreground">{L('अभी कोई समिति आपसे जुड़ी नहीं है।', 'No society is linked to you yet.')}</p>}
-              {Array.isArray(societies) && societies.map((s) => (
-                <button key={s.society_id} type="button" disabled={busy} onClick={() => void open(s)}
-                  className="flex w-full items-center gap-3 rounded-md border p-3 text-left hover:bg-muted disabled:opacity-60">
-                  <Building2 className="h-5 w-5 shrink-0 text-primary" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{s.society_name}</span>
-                    <span className="block text-xs text-muted-foreground">{s.kind === 'write' ? L('लेखन: एंट्री और रिपोर्ट', 'Writing: entries and reports') : L('ऑडिट: देखना और आपत्ति', 'Audit: view and objections')}</span>
-                  </span>
-                  {view.open?.societyId === s.society_id && <span className="shrink-0 text-xs font-medium text-primary">{L('अभी खुली है', 'Open now')}</span>}
-                </button>
-              ))}
+              {view.accessOn && listError && (
+                <div className="space-y-2">
+                  <p role="alert" className="text-sm text-destructive">{listError}</p>
+                  <Button size="sm" variant="outline" onClick={() => void load()}>{L('दोबारा कोशिश करें', 'Try again')}</Button>
+                </div>
+              )}
+              {view.accessOn && !listError && societies.length === 0 && (
+                <p className="text-sm text-muted-foreground">{view.role === 'owner'
+                  ? L('अभी कोई समिति आपकी firm से जुड़ी नहीं है। नीचे "समिति जोड़ें" देखें।', 'No society is linked to your firm yet. See "Add a society" below.')
+                  : L('अभी आपको कोई समिति नहीं दी गई है। अपनी firm के मालिक से कहें।', 'You have not been given a society yet. Please ask your firm owner.')}</p>
+              )}
+              {view.accessOn && !listError && societies.length > 0 && (
+                <>
+                  <p className="text-sm text-muted-foreground">{L('खोलने के लिए समिति पर दबाएँ। जिसमें सबसे ज़्यादा दिन से एंट्री नहीं हुई, वह सबसे ऊपर है।', 'Press a society to open it. The one longest without an entry is at the top.')}</p>
+                  <FirmSocieties societies={societies} openId={view.open?.societyId ?? null} busy={busy} onOpen={(s) => void open(s)} />
+                </>
+              )}
               <p className="text-xs text-muted-foreground">{L('एक बार में एक ही समिति खुलती है। दूसरे tab में दूसरी समिति खोलने पर यह tab रुक जाएगा।', 'Only one society is open at a time. Opening another one in a second tab stops the first tab.')}</p>
             </section>
 
+            <p className="text-sm"><Link to="/help/firm-many-societies" target="_blank" className="text-primary underline">{L('मदद: firm एक login से कई समितियाँ कैसे सँभाले', 'Help: how a firm handles many societies with one login')}</Link></p>
+
             {view.role === 'owner' && view.accessOn && <FirmDesk onCreated={() => void load()} />}
+            {view.role === 'owner' && view.accessOn && <FirmStaff societies={societies} />}
 
             <section className="space-y-3 rounded-lg border bg-card p-5">
               <h2 className="font-semibold">{L('Recovery कोड', 'Recovery codes')}</h2>
