@@ -130,6 +130,7 @@ applied_migration 208
 applied_migration 209
 applied_migration 210
 applied_migration 211
+applied_migration 213
 column _member_ref_backup.id bigint not null default nextval('_member_ref_backup_id_seq'::regclass)
 column _member_ref_backup.old_member_id text not null
 column _member_ref_backup.row_id text not null
@@ -2988,6 +2989,7 @@ execute tg_payroll_role_for_new_account()
 execute tg_posting_service_for_new_society()
 execute tg_refuse_group_account_leg()
 execute tg_require_plan_payroll()
+execute undo_deposit_line(p_id text) authenticated
 execute unlock_fy_single_admin(p_reason text) authenticated
 execute unsubscribe_by_token(p_token text) anon,authenticated
 execute update_society_subscription(p_society_id text, p_plan text, p_plan_expires_at timestamp with time zone, p_is_locked boolean, p_notes text) authenticated
@@ -3227,6 +3229,7 @@ function tg_payroll_role_for_new_account() returns trigger security definer set 
 function tg_posting_service_for_new_society() returns trigger security definer set search_path=public volatility=v body_md5=9c33faa7bfd3412a9aaab63e0be5b9bc
 function tg_refuse_group_account_leg() returns trigger security definer set search_path=public volatility=v body_md5=215312dc768e74f0df39f09ab27d0384
 function tg_require_plan_payroll() returns trigger security definer set search_path=public, extensions volatility=v body_md5=3165438d22eea76aadb99cc7b8f82740
+function undo_deposit_line(p_id text) returns jsonb security definer set search_path="" volatility=v body_md5=40af9de8197c64e9775f17e0539108db
 function unlock_fy_single_admin(p_reason text) returns jsonb security definer set search_path="" volatility=v body_md5=7b089fe2b82c3e9cbfde012b2ec46f6c
 function unsubscribe_by_token(p_token text) returns jsonb security definer set search_path=public volatility=v body_md5=c5cb2f7a76c0ccf01ad7020a79fa6708
 function update_society_subscription(p_society_id text, p_plan text, p_plan_expires_at timestamp with time zone, p_is_locked boolean, p_notes text) returns void security definer set search_path=public, extensions volatility=v body_md5=dcfae794703cca726c6b98ad85bceed6

@@ -13,15 +13,15 @@ const between = (a, b) => { const i = dc.indexOf(a); const j = dc.indexOf(b, i +
 
 const undo = between('const makeDepositUndo = ', 'const postDepositLeg = ');
 ok(undo.length > 0, 'makeDepositUndo exists');
-ok(/if \(done\) return;\s*done = true;/.test(undo), 'the undo runs at most once');
+ok(/if \(done\) \{ if \(why === 'voucher'\) \{ voucherGone = true; removeLine\(\); \} return; \}\s*done = true;/.test(undo), 'the undo runs at most once');
 ok(/if \(voucherId && why !== 'voucher'\) cancelLinkedVouchers\(\[voucherId\]/.test(undo), 'the voucher is cancelled unless the server already refused it');
-ok(/from\('deposit_transactions'\)\.delete\(\)\.eq\('id', id\)/.test(undo), 'the passbook line is removed from the cloud');
+ok(/rpc\('undo_deposit_line', \{ p_id: id \}\)/.test(undo) && !/from\('deposit_transactions'\)\s*\.delete/.test(dc), 'the passbook line is removed by the server (213), never by a plain delete that a role may silently miss');
 ok(/onUndone\?\.\(\)/.test(undo), 'the caller restores its account');
 
 const leg = between('const postDepositLeg = ', 'const commitDepositMovement = ');
 ok(/\{ onFailed: \(\) => \{ if \(pending\) pending\.undo\('voucher'\)/.test(leg), 'a voucher the server refuses later undoes the movement (X-1)');
 ok(/leg\.undo\('passbook', error\.message\)/.test(leg), 'a passbook line that does not save undoes the movement');
-ok(/else if \(leg\.isDone\(\)\)/.test(leg), 'a passbook line that lands after the undo is deleted again');
+ok(/else if \(leg\.isDone\(\)\) \{[^}]*leg\.removeLine\(\);/.test(leg), 'a passbook line that lands after the undo is deleted again');
 
 const commit = between('const commitDepositMovement = ', 'const addDepositAccount = ');
 ok(/leg\.undo\('balance', error\.message\)/.test(commit), 'a balance that does not save undoes the movement');

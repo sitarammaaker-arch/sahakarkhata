@@ -26,8 +26,8 @@ const between = (a, b) => dc.slice(dc.indexOf(a), dc.indexOf(b, dc.indexOf(a)));
     ok(/if \(!voucher\?\.id \|\| refusedEarly\) return null;/.test(body), `${name}: a refusal before the movement started records nothing`);
   }
   const undo = between('const makeDepositUndo = ', 'const postDepositLeg = ');
-  ok(/setDepositTransactionsState\(prev => prev\.filter\(t => t\.id !== id\)\)/.test(undo) && /from\('deposit_transactions'\)\.delete\(\)\.eq\('id', id\)/.test(undo), 'the undo removes the passbook line (screen + cloud)');
-  ok(/onUndone\?\.\(\);/.test(undo) && /if \(done\) return;\s*done = true;/.test(undo), 'and puts the account back — once');
+  ok(/setDepositTransactionsState\(prev => prev\.filter\(t => t\.id !== id\)\)/.test(undo) && /rpc\('undo_deposit_line', \{ p_id: id \}\)/.test(undo), 'the undo removes the passbook line (screen + cloud)');
+  ok(/onUndone\?\.\(\);/.test(undo) && /if \(done\) \{[^\n]*return; \}\s*done = true;/.test(undo), 'and puts the account back — once');
 }
 
 // ── DEP-03: compare-and-set on the balance ──
