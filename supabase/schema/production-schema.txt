@@ -133,6 +133,7 @@ applied_migration 211
 applied_migration 212
 applied_migration 213
 applied_migration 214
+applied_migration 215
 column _member_ref_backup.id bigint not null default nextval('_member_ref_backup_id_seq'::regclass)
 column _member_ref_backup.old_member_id text not null
 column _member_ref_backup.row_id text not null
@@ -2879,6 +2880,7 @@ execute _mfa_mark_session(p_email text)
 execute _mfa_note(p_email text, p_ok boolean)
 execute _mfa_throttled(p_email text)
 execute _official_doc_no(p_sid text, p_provisional text, p_table text, p_column text)
+execute _outbox_nudge()
 execute _partner_commission_price(p_invoice_id uuid)
 execute _partner_commission_record(p_invoice_id uuid)
 execute _partner_from_session(p_session text)
@@ -3154,6 +3156,7 @@ function _mfa_mark_session(p_email text) returns void security definer set searc
 function _mfa_note(p_email text, p_ok boolean) returns void security definer set search_path=public volatility=v body_md5=13b759949161418ffc4dd61bc7d4bec6
 function _mfa_throttled(p_email text) returns boolean security definer set search_path=public volatility=s body_md5=5e961cee647c7db1d1f3b4f631787371
 function _official_doc_no(p_sid text, p_provisional text, p_table text, p_column text) returns text security definer set search_path=public, pg_temp volatility=v body_md5=2ed7d4f92f66a6d1893a5548ca177bef
+function _outbox_nudge() returns trigger security definer set search_path="" volatility=v body_md5=14e79a3d5be57bbfe6fd186b705d394c
 function _partner_commission_price(p_invoice_id uuid) returns TABLE(society_id text, partner_id uuid, code text, invoice_no text, invoice_date date, kind text, basis text, taxable_paise bigint, rule_id bigint, rate_pct numeric, commission_paise bigint, status text, hold_until date) security definer set search_path=public, extensions volatility=s body_md5=c60ef46141c9f2aa267429042263457a
 function _partner_commission_record(p_invoice_id uuid) returns boolean security definer set search_path=public, extensions volatility=v body_md5=feb99849b140fd5786547fcaa76811ad
 function _partner_from_session(p_session text) returns uuid security definer set search_path=public, extensions volatility=v body_md5=6001540820ced4bf81eff2d04d23abee
@@ -4905,6 +4908,7 @@ trigger CREATE TRIGGER member_id_blank_to_null BEFORE INSERT OR UPDATE ON public
 trigger CREATE TRIGGER member_id_blank_to_null BEFORE INSERT OR UPDATE ON public.vouchers FOR EACH ROW EXECUTE FUNCTION _member_id_blank_to_null()
 trigger CREATE TRIGGER members_fy_lock_guard BEFORE INSERT OR DELETE OR UPDATE ON public.members FOR EACH ROW EXECUTE FUNCTION members_fy_lock_guard()
 trigger CREATE TRIGGER members_pii_redirect BEFORE INSERT OR UPDATE ON public.members FOR EACH ROW EXECUTE FUNCTION members_pii_redirect()
+trigger CREATE TRIGGER outbox_nudge AFTER INSERT ON public.notification_outbox FOR EACH ROW WHEN (((new.status = 'pending'::text) AND (new.template_key = ANY (ARRAY['email_verify'::text, 'user_invite'::text, 'firm_society_invite'::text, 'firm_staff_invite'::text])))) EXECUTE FUNCTION _outbox_nudge()
 trigger CREATE TRIGGER refuse_rewrite BEFORE DELETE OR UPDATE ON public.audit_log FOR EACH ROW EXECUTE FUNCTION _refuse_log_rewrite()
 trigger CREATE TRIGGER refuse_rewrite BEFORE DELETE OR UPDATE ON public.change_log FOR EACH ROW EXECUTE FUNCTION _refuse_log_rewrite()
 trigger CREATE TRIGGER refuse_system_voucher_change BEFORE INSERT OR UPDATE ON public.vouchers FOR EACH ROW EXECUTE FUNCTION _refuse_system_voucher_change()
